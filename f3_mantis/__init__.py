@@ -2,7 +2,7 @@
 """Tier F3 of TEMPO-MDS (CD3): frozen MantisV2 encoder with a shared-phase linear probe, registered as EXPLORATORY.
 
 Package of the writing side (2026-11-06, registry revision registries_rev_2026-11-06, decision 37) to be
-integrated into github.com/datachain-uit/CD3 by the code team. See README_f3_mantis.md and the guide
+integrated into github.com/datachain-uit/TEMPO-MDS by the code team. See README_f3_mantis.md and the guide
 Huong_dan_doi_code_F3_MantisV2_2026-11-06.docx.
 """
 __version__ = "0.1.0"

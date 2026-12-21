@@ -1,4 +1,5 @@
 """Read-only W1/V0/RNN pilot: verify prediction linkage and offering bootstrap."""
+import os
 from pathlib import Path
 from hashlib import sha256
 from datetime import datetime,timezone
@@ -6,7 +7,7 @@ import json
 import numpy as np
 import pandas as pd
 
-ROOT=Path(r'G:\My Drive\Jobs\LO\organized_moved_20261029\L1_runs\S3_model\run_bundles\lo_static_v2_seed42_20261026\models')
+ROOT=Path(os.environ.get('CD3_JOBS_ROOT', 'data/Jobs')) / 'LO/organized_moved_20261029/L1_runs/S3_model/run_bundles/lo_static_v2_seed42_20261026/models'
 DATA=Path('downloads/vastai/LO_V3_1_clean_grain_seed42/evaluation/W1/V0/test_P1.parquet')
 SALT=Path('downloads/private/lo_grid_prediction_salt')
 OUT=Path('LO/resuilt/lo_offering_support_20261106')

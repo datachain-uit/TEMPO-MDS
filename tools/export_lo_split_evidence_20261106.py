@@ -1,4 +1,5 @@
 """Summarize LO V0 evaluation cohorts and locked block mapping, without train leakage."""
+import os
 from pathlib import Path
 from datetime import datetime,timezone
 import json,hashlib
@@ -6,7 +7,7 @@ import numpy as np
 import pandas as pd
 BASE=Path('downloads/vastai/LO_V3_1_clean_grain_seed42')
 OUT=Path('LO/resuilt/lo_split_evidence_20261106')
-REG=Path(r'G:\My Drive\Jobs\LO\organized_moved_20261029\L0_registry\modal_L0_registry\L0_registry\split_registry.json')
+REG=Path(os.environ.get('CD3_JOBS_ROOT', 'data/Jobs')) / 'LO/organized_moved_20261029/L0_registry/modal_L0_registry/L0_registry/split_registry.json'
 def sha(p):
  h=hashlib.sha256()
  with p.open('rb') as f:
