@@ -1,5 +1,6 @@
 """Build a traceable CQ PatchTST V0 report from the three downloaded runs."""
 from __future__ import annotations
+import os
 
 import hashlib
 import json
@@ -18,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RUNS = ROOT / 'CQ/resuilt/cq_patchtst_v0_current_seed42_r21'
 AUDIT = ROOT / 'CQ/resuilt/cq_patchtst_v0_current_seed42_r21_audit/CQ/PATCHTST/seed=42'
 PILOT = ROOT / 'CQ/resuilt/cq_patchtst_v0_seed42_20261023'
-R4 = Path('G:/My Drive/Jobs/CQ/organized_moved_20261029/L2_facts/fact_exports/cq_recurrent_allfamilies_grid_r4_20261023')
+R4 = Path(os.environ.get('CD3_JOBS_ROOT', 'data/Jobs')) / 'CQ/organized_moved_20261029/L2_facts/fact_exports/cq_recurrent_allfamilies_grid_r4_20261023'
 OUT = ROOT / 'CQ/resuilt/cq_patchtst_v0_current_seed42_r21_report'
 DOC = ROOT / 'CQ/docs/REPORT_CQ_PATCHTST_V0_CURRENT_2026-10-31.docx'
 WINDOWS = ('W1', 'W2', 'W3')

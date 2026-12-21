@@ -1,8 +1,9 @@
 """Verify seed-42 S2 ledger and manifest coverage and fingerprint ledger files."""
+import os
 from pathlib import Path
 import hashlib, json
 
-BASE=Path('G:/My Drive/Jobs/CQ/organized_moved_20261029/L1_runs/S2_augmentation/provenance_seed42')
+BASE=Path(os.environ.get('CD3_JOBS_ROOT', 'data/Jobs')) / 'CQ/organized_moved_20261029/L1_runs/S2_augmentation/provenance_seed42'
 OUT=Path('CQ/resuilt/input/results/R21_evidence_20261031/CQ/S2_seed42/ledger_inventory.json')
 def main():
     rows=[]

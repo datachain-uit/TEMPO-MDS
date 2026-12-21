@@ -1,10 +1,11 @@
 """Export LO seed-42 S2 counts and Radius audit, preserving provenance limits."""
+import os
 from pathlib import Path
 from datetime import datetime, timezone
 import hashlib, json
 import pandas as pd
 
-ROOT = Path(r'G:\My Drive\Jobs\LO\organized_moved_20261029')
+ROOT = Path(os.environ.get('CD3_JOBS_ROOT', 'data/Jobs')) / 'LO/organized_moved_20261029'
 BASE = ROOT / 'L1_runs/S2_augmentation/provenance_seed42'
 RADIUS = ROOT / 'L2_facts/audits_and_evidence/radius_fallback_audit_v3_1_vastai_seed42'
 OUT = Path('LO/resuilt/lo_s2_sampling_seed42_20261106')
