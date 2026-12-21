@@ -7,9 +7,17 @@ authors:
     orcid: "https://orcid.org/0000-0002-0571-2117"
 version: 1.0.0-rc.1
 # date-released: [AUTHOR TO CONFIRM: date of the tag, YYYY-MM-DD]
-repository-code: "https://github.com/datachain-uit/CD3"
+repository-code: "https://github.com/datachain-uit/TEMPO-MDS"
 license: Apache-2.0
 abstract: "Code of the TEMPO-MDS experiments (CQ and LO tasks, phases P1-P4) and the analysis of the meta-dataset. The released data tables are licensed separately; see DATA-LICENSE.md."
-# identifiers:
-#   - type: doi
-#     value: "[to be added when the persistent identifier exists]"
+doi: 10.5281/zenodo.25481356
+references:
+  - type: dataset
+    title: "TEMPO-MDS: meta-dataset of data-intervention effects for early multi-class prediction (release r3) and analysis tables"
+    authors:
+      - family-names: Nguyen
+        given-names: Thu
+        orcid: "https://orcid.org/0000-0002-0571-2117"
+    doi: 10.5281/zenodo.25480978
+    version: r3
+    license: GPL-3.0-only

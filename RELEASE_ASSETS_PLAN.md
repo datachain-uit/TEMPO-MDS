@@ -1,22 +1,37 @@
-# Plan of the release assets (for the author to choose; nothing is uploaded or tagged)
+# Plan of the release assets (release r3)
 
-Release `CQ_LO_full_F1F2F3_seeds42_43_44_5subgroups_r2`. Hashes read on the delivered files (sha256 in `sha256sums.txt` of the release).
+Nothing is uploaded, tagged or published by this file. It records the layout decided by the author for the two archive records of release `CQ_LO_full_F1F2F3_seeds42_43_44_5subgroups_r3`.
 
-| File | Size (bytes) | sha256 | Limit check |
-|---|---:|---|---|
-| `meta_dataset_seed_agg.parquet` | 164 712 412 (157.1 MiB) | `26409d4e9b55723e4ff042d8312397cc7b0be099888e573ed4a7aa8a3d763f0a` | above the 100 MiB limit of a normal git file |
-| `meta_dataset_seed_level.parquet` | 88 784 875 (84.7 MiB) | `57b56e1ab4dae42e5fdde3d66ee28c2b3a1f94a7aa346a5c3f7852e3717ef61e` | below 100 MiB, above the 50 MiB warning |
-| `meta_column_dictionary.csv` | 24 408 | `162ff20d025b6e5d0bed58f09d9a674159c980cdc68d30324c28ce09a012df6f` | small |
-| `meta_release_manifest.json` | 23 645 | `03b66dd289275bcec3bb67c002a4d910686c0364e0393ac4528c8609ade1e746` | small |
-| `sha256sums.txt` | 4 088 | `2cf2733346bd475735b4eed1be9f5c4606631431b20bde1a812950561eab0acc` | small |
-| `seed_level_parts/` | 30 parquet parts + `parts_manifest.json`, about 95 MB in total | in `parts_manifest.json` | each part below 10 MB |
+| Item | Code record (S) | Data record (D) |
+|---|---|---|
+| Title | `TEMPO-MDS: code of the temporal meta-dataset and of the meta-level analysis` | `TEMPO-MDS: meta-dataset of data-intervention effects for early multi-class prediction (release r3) and analysis tables` |
+| DOI (version DOI, reserved on a draft record; resolves after publication) | `10.5281/zenodo.25481356` | `10.5281/zenodo.25480978` |
+| Files | one: the zip file of the source code of the tag | eight (see below) |
+| Licence | Apache-2.0 | `GPL-3.0-only` for the tables |
+| Version | `1.0.0-rc.1` | `r3` |
+| Creator, copyright | Thu Nguyen (ORCID in `CITATION.cff`); `Copyright 2026 Thu Nguyen` | same |
+| Tag | `v1.0.0-rc.1` for the submitted version, `v1.0.0` when the article is accepted | none |
 
-Still to add when delivered by the team: `qa_outcomes_release_r2.csv` (item B.2), the folder of the three-seed slice and per-class tables (item D), the folder of the negative-control re-run (`phaseC_negative_control_r2_20261126`, already on Drive in `work_in_progress/`), and `static_layout_by_unit.csv` and `radius_fallback_class_*` files (items B.3, B.4) once accepted.
+The two records are linked to each other.
 
-## Options
+## Files of the data record (D)
 
-1. **GitHub Release assets (recommended by the team).** Attach the two parquet tables, the dictionary, the manifest, `sha256sums.txt` and the QA table to a Release of the tag chosen by the author. Per-asset limit is 2 GiB, so no splitting is needed. Keeps the git history small. Needs the author to create the tag; the team prepares the files only.
-2. **Git LFS.** Track `*.parquet` under `meta_release/`. Adds a dependency and a quota; clones need LFS.
-3. **Split parts.** Commit `seed_level_parts/` (each part below 10 MB) with the combining script and the sha256 check; for `meta_dataset_seed_agg.parquet` a split is needed too (157 MiB), which the team has not produced yet (the seed-aggregated table has no parts folder). Heavy for readers.
+| File | Content |
+|---|---|
+| `meta_dataset_r3_CQ.zip` | rows of the task CQ of the two tables (36,720 rows of the seed-level table, 12,240 rows of the seed-aggregated table), column dictionary, release manifest, table of check outcomes, per-column statistics, part manifest, README, checksums |
+| `meta_dataset_r3_LO.zip` | the same for the task LO |
+| `results_r3.zip` | the `results/` folder read by the tables and figures of the article (content fixed when the final package of the writing side is delivered) |
+| `README_DATA.md` | description of the record |
+| `DATA-LICENSE.md` | licence of the tables and table of the content of the record |
+| `GPL-3.0.txt` | full text of the licence |
+| `SHA256SUMS_RECORD.txt` | sha256 of every file of the record |
+| `CHANGES_FROM_ACCEPTED.json` | files that differ from the accepted release r3 (the four task tables are derived by filtering rows; sha256 of the source tables) |
 
-Results of the ten runs of phase C (`mm_runs_phaseC_r2_*`, the delivered version with files above 10 MB split into parts, 388 files): publish as one more Release asset (a zip with its sha256) or under `results/meta_runs_phaseC_r2/`; the reviewer's estimate is about 41 MiB for the tables kept in the publication copy.
+Source tables of the two archives (accepted folder `release_r3_final_20261218`): seed-level table 73,440 rows, 561 columns, sha256 `407ec66b0305a7cbbb7126bbf583663e8698db6ae66b6507168f70c64d75f915`; seed-aggregated table 24,480 rows, 1,797 columns, sha256 `49bbaebbc86096d4b7903f9e4899464783d9018836e253a38e0861b00a27760e`. Sizes and hashes of the files of the record are listed in `SHA256SUMS_RECORD.txt` when the files are built.
+
+## Rules
+
+- No file of the two records and of this repository holds data at the level of individual learners.
+- The code that produces the tables and figures of the article and the scripts of the writing side are in neither record.
+- Every file of the two records is first attached to a draft GitHub Release (target branch `release-prep`, not published), checked there (sha256 of the downloaded files, the checks of the archives), and only a file that passed is uploaded to Zenodo, Sandbox included. The draft Release must not create a tag.
+- This work does not merge pull request 1, does not create a tag and does not publish a Release or a Zenodo record.

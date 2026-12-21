@@ -1,0 +1,81 @@
+{
+  "metamodel_version": "0.3.0 (2026-11-21)",
+  "release_id": "CQ_LO_full_F1F2F3_seeds42_43_44_5subgroups_r3_metric_recovery_20261216",
+  "common_options": "--protocols E1-A E1-B E2 E3 --learners L1 L2 L3 L4 --extra-learners L5 L6 --n-trials 50 --learner-seeds 5",
+  "frozen_on": "2026-12-12",
+  "command": "python -m metamodel.cli run --meta <release>/meta_dataset_seed_agg.parquet --out <dir>/<name> --release-id CQ_LO_full_F1F2F3_seeds42_43_44_5subgroups_r3 --protocols E1-A E1-B E2 E3 --learners L1 L2 L3 L4 --extra-learners L5 L6 --n-trials 50 --learner-seeds 5 <flags> --expect-digest <mm_config_sha256> --progress",
+  "runs": [
+    {
+      "name": "full_main_cal_time",
+      "role": "primary design, main configuration (PAPER_COMPOSITE_CAL, cost basis TIME)",
+      "flags": "--design full",
+      "mm_config_sha256": "535fc1c6419985328d4ce857fc6d5bda9a876f4369455cf942efa07c332f980c",
+      "source_r3_digest": "8572dc0ca073d9ed5d4fcc1ff9d388fd8b986376de06d0b47674488c95600577"
+    },
+    {
+      "name": "full_sens_v1",
+      "role": "primary design, objective AccTEMPO_M3 v1",
+      "flags": "--design full --objective META_PRIMARY_M3_V1",
+      "mm_config_sha256": "6f0888fad346ad81afd081d0391c602e83c72e04d240e475ee93f8e49780ad20",
+      "source_r3_digest": "637925956bf081aacc191d218face97f9ed34cedb3246f90198f84b296d973ee"
+    },
+    {
+      "name": "full_sens_energy",
+      "role": "primary design, energy estimates accepted for the cost basis",
+      "flags": "--design full --accept-energy-estimates",
+      "mm_config_sha256": "ebc6601b82974cdb6b1964bdeaf4539af46dd541e1cc4806af537de8abbef582",
+      "source_r3_digest": "8852e69233ea43bfe160e44172e3c7036ef26231d08f3c6944ce62e647d5327d"
+    },
+    {
+      "name": "full_sens_conservative",
+      "role": "primary design, conservative recommendation rule",
+      "flags": "--design full --conservative",
+      "mm_config_sha256": "0cb76641f1204593ea5d97c09cf17e5912c7c5e0c5e26211878f79604bf264d9",
+      "source_r3_digest": "ca61397c0e1e2d17ab7ef2e403087e05f838c950e87c8b7ea91d98c1b4e7bdc4"
+    },
+    {
+      "name": "full_obj_perf",
+      "role": "primary design, objective S_perf",
+      "flags": "--design full --objective PAPER_PERF_AXIS",
+      "mm_config_sha256": "271cdab2653a350f2c3c9dbaa08fa44f59cb61b0a558b6d03d220bd0cc1fb7d9",
+      "source_r3_digest": "4325bf1ccbd6d90bb5754bc63140ea6caedf55923577b7b1423f052fa3d0c2dd"
+    },
+    {
+      "name": "full_obj_macrof1",
+      "role": "primary design, objective Macro-F1",
+      "flags": "--design full --objective SECONDARY_MACRO_F1",
+      "mm_config_sha256": "292309eaafc2e823c36f29b0f39eafb39a28c574daecdf117487095b857cbfd5",
+      "source_r3_digest": "60a23d366f1788df1291287c81f2cc5c4473b084e7168a9718aa337e325ca257"
+    },
+    {
+      "name": "var_all_only_main",
+      "role": "V1: robustness variant of Table 42 (training on the (ALL, ALL) rows) with the registered per-task folds",
+      "flags": "--design full --training-subgroups all-only",
+      "mm_config_sha256": "0012bf87a2d1b67bb16d829ba5adbbf1d9d8dc8fd5b6db289cbb3a0a14726bbb",
+      "source_r3_digest": "60e08fb18c380d8efa9159b7943ca649257dbeca605a0f38d401484fd443541a"
+    },
+    {
+      "name": "var_task_pooled_main",
+      "role": "V2: task-pooled E1 of Appendix E.4 on the five subgroups (decision 52 (a): labelled sensitivity)",
+      "flags": "--design full --e1-scope pooled",
+      "mm_config_sha256": "7f3914614c8c7e92b442196ff057847f25547b6d2d37a62b098dfa06eaf39ba7",
+      "source_r3_digest": "4504df22faa2255e558c61b5e0c051d0803f93b962a90f1aa8b6ad49680f5646"
+    },
+    {
+      "name": "var_all_rows_baselines_main",
+      "role": "V3: baselines and inner selection on every training row (decision 53: labelled sensitivity)",
+      "flags": "--design full --baseline-scope all-rows",
+      "mm_config_sha256": "0cf6cb2a3e6b13bff4b8739b5a643c9e3ba1e29e48da7e44ab19d466a38e269d",
+      "source_r3_digest": "345dbe4644ed4568e38cf4f9908e6b27b3098f5a1a7a93a9d0805ed954dbf8a3"
+    },
+    {
+      "name": "var_drop_small_main",
+      "role": "V4: secondary rows flagged small_subgroup_flag kept out of the fits (sensitivity)",
+      "flags": "--design full --small-subgroups drop-from-training",
+      "mm_config_sha256": "b3ed9dcc3498b4f45a7cae7745602f6ada940e180163b52de86a128649b37dbe",
+      "source_r3_digest": "d4122c6f9d020367827a78861bced7c48ab7ee41e76914bfe6443e45848f16b9"
+    }
+  ],
+  "source_release_id": "CQ_LO_full_F1F2F3_seeds42_43_44_5subgroups_r3",
+  "source_config_sha256": "ea5d3de3a870cd44ce2a5f3cb5a758cc1f95b223aea1415a3f738d61fa6f78b7"
+}
