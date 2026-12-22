@@ -6,7 +6,7 @@ Streams every run tar from the Drive (read-only, nothing written to disk), check
   - every enrollment_id_hash is the salted hash of a real enrollment of the same (window, split, phase) (salts are read into memory only, never printed or stored);
   - row count equals the count recorded in run_manifest.json; VALIDATION and TEST keys of one (run, phase) are disjoint;
   - sha256 of the file, compared with the sha256 recorded for the same file in the r2 per-file tables (when given).
-Env: TEMPO_REPO_ROOT, TEMPO_WORK_ROOT, TEMPO_DRIVE_ROOT_ID.
+Env: TEMPO_REPO_ROOT, TEMPO_WORK_ROOT, TEMPO_DRIVE_ROOT_ID, TEMPO_EXTRA_SALT_FILES (optional, ';'-separated).
 usage: python qa12_r3_runs.py --out OUT_DIR --r2-files-dir DIR [--only recurrent|mantis_w2|mantis_v0]"""
 import argparse, hashlib, io, json, os, re, subprocess, sys, tarfile, time
 from pathlib import Path
@@ -23,6 +23,8 @@ B = 'CQ/L1_runs/S3_model/seed=42'
 CLASSES = ['c0', 'c1', 'c2']; TOL = 1e-4
 SALTS = [f'{REPO}/CQ/resuilt/private/.vastai_cq_prediction_salt', f'{REPO}/CQ/resuilt/private/.cq_matched_replay_prediction_salt', f'{REPO}/CQ/resuilt/private/.mantis_w2_rerun_20261215_salt',
          f'{REPO}/downloads/private/cq_patchtst_prediction_salt']
+EXTRA = [x for x in os.environ.get('TEMPO_EXTRA_SALT_FILES', '').split(';') if x]   # more salt files (per-host salts of the re-run hosts); values are read into memory only
+SALTS += EXTRA
 SYN_NAME = re.compile(r'synth|smote|augment|generated|is_syn|ledger', re.I)
 SALT_VALUES = [Path(f).read_bytes().decode('utf-8').rstrip('\n') for f in SALTS if Path(f).exists()]
 flags = pd.read_parquet(f'{WORK}/phaseB/seen_flags_CQ.parquet', columns=['window_id', 'split_name', 'phase_id', 'enrollment_id'])

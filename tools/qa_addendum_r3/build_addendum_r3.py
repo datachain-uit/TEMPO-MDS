@@ -22,7 +22,10 @@ def put(src, name):
 rows = []
 
 # ---------------- QA12
-F = pd.read_csv(W / 'qa12/qa12_r3_files.csv'); Rr = pd.read_csv(W / 'qa12/qa12_r3_runs.csv')
+# qa12_r3_runs.py was run once per group of tars: MantisV2 W2 (folder qa12, rows of that group), MantisV2 V0 (qa12_v0) and recurrent (qa12_rec)
+parts = [('qa12', 'mantis_w2'), ('qa12_v0', 'mantis_v0'), ('qa12_rec', 'recurrent')]
+F = pd.concat([pd.read_csv(W / f'{d}/qa12_r3_files.csv').query('group == @g') for d, g in parts], ignore_index=True)
+Rr = pd.concat([pd.read_csv(W / f'{d}/qa12_r3_runs.csv').query('group == @g') for d, g in parts], ignore_index=True)
 F['pop_ok'] = F.qa12_pop_checked.astype(str) == 'True'
 F['file_ok'] = (F.pop_ok & (F.qa12_n_not_in_population == 0) & (F.qa12_n_hash_null == 0) & (F.qa12_n_hash_duplicate == 0) & (F.qa12_split_col_ok == True)
                 & F.qa12_synthetic_like_columns.isna() & (F.qa12_rows_equal_population == True))
