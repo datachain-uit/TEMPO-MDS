@@ -3,7 +3,7 @@
 Same file layout as release r2: meta_dataset_seed_level.parquet, meta_dataset_seed_agg.parquet, meta_column_dictionary.csv, seed_level_parts/
 (30 parts below 10 MB with parts_manifest.json), meta_release_manifest.json, RUN_LOG.md, sha256sums.txt. The release folder of r2 is not touched.
 Output: work/r3_asm/CQ_LO_full_F1F2F3_seeds42_43_44_5subgroups_r3 (the release id of r2 with r2 replaced by r3)."""
-import hashlib, json, shutil
+import hashlib, json, re, shutil
 from datetime import datetime, timezone
 from pathlib import Path
 import pandas as pd
@@ -47,7 +47,8 @@ pd.testing.assert_frame_equal(joined, seed.sort_values('meta_obs_id').reset_inde
 r2 = json.loads((W / 'r2ref/meta_release_manifest.json').read_text(encoding='utf8'))
 def _rp(p):
     p = str(p).replace('\\', '/')
-    p = p.replace('D:/audit44/asm_inputs/seed43', 'work/r3_asm/seed43_facts').replace('D:/audit44/facts44', 'work/r3_asm/seed44_facts')
+    p = re.sub(r'^[A-Za-z]:/[^/]+/asm_inputs/seed43', 'work/r3_asm/seed43_facts', p)
+    p = re.sub(r'^[A-Za-z]:/[^/]+/facts44', 'work/r3_asm/seed44_facts', p)
     return p.split('myself/')[-1]
 inputs = {k: {'path': _rp(v['path']), 'sha256': v['sha256']} for k, v in r2['inputs_sha256'].items()}
 new_in = json.loads((W / 'CQ_assemble_inputs.json').read_text(encoding='utf8'))['sha256']

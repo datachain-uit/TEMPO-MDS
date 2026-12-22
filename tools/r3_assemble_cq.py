@@ -6,7 +6,7 @@ cwd = that folder), same S0 v5 profile, model context, F0 table, keys, registry 
 against the sha256 recorded in the r2 release manifest before the run. The assembly is compared with the r2 CQ child afterwards
 (tools/r3_compare_cq.py); the built-in --compare-all-with check is expected to report the replaced rows.
 usage: python tools/r3_assemble_cq.py"""
-import hashlib, json, subprocess, sys
+import hashlib, json, re, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,7 +17,9 @@ OUT = W / 'CQ_3seed_v2'
 FAM = ('RNN', 'LSTM', 'GRU', 'BILSTM')
 def sha(p): return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 def local(p):
-    p = p.replace('\\', '/').replace('D:/audit44/asm_inputs/seed43', str(W / 'seed43_facts')).replace('D:/audit44/facts44', str(W / 'seed44_facts'))
+    p = p.replace('\\', '/')
+    p = re.sub(r'^[A-Za-z]:/[^/]+/asm_inputs/seed43', lambda m: str(W / 'seed43_facts'), p)
+    p = re.sub(r'^[A-Za-z]:/[^/]+/facts44', lambda m: str(W / 'seed44_facts'), p)
     return Path(p) if Path(p).is_absolute() else ROOT / p
 
 ins = json.loads(R2.read_text(encoding='utf-8'))['inputs_sha256']
