@@ -18,7 +18,9 @@ rows = {}
 
 
 def put(src, name):
-    shutil.copyfile(src, E / name); return f'evidence/{name}', sha(E / name)
+    if Path(src).resolve() != (E / name).resolve():
+        shutil.copyfile(src, E / name)
+    return f'evidence/{name}', sha(E / name)
 
 
 # ---- reuse rows (evidence file verified against the recorded sha256)
