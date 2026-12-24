@@ -77,6 +77,36 @@ n_other = len(O_)
 bad07o = int(((O_.qa07_n_nonfinite_prob > 0) | (O_.qa07_n_prob_out_of_0_1 > 0) | (O_.qa07_n_sum_viol > 0) | (O_.qa07_n_bad_label > 0) | (O_.qa07_n_argmax_mismatch > 0) | (O_.qa07_n_pred_below_max > 0)).sum())
 bad12o = int(((O_.qa12_n_not_in_population > 0) | (O_.qa12_n_hash_null > 0) | (O_.qa12_n_hash_duplicate > 0) | (O_.qa12_split_col_ok != True) | O_.qa12_synthetic_like_columns.notna()).sum())
 total = 1836 * 8
+override_rows = {}
+if C.get('units_dir'):
+    # every prediction file of the other cells was read from the stored files: per-file tables of the units, compared with the earlier per-file tables
+    import glob
+    U = pd.concat([pd.read_csv(f) for f in sorted(glob.glob(C['units_dir'] + '/*_qa_files.csv'))], ignore_index=True)
+    U = U[~U.unit.isin(['CQ_RNN_seed42', 'CQ_LSTM_seed42', 'CQ_GRU_seed42', 'CQ_BILSTM_seed42'])]
+    U = U[~((U.unit == 'CQ_MANTIS_V2_seed42') & (U.window_id == 'W2'))]
+    key = ['unit', 'window_id', 'pipeline_id', 'eval_split', 'phase_id']
+    M = U.merge(O_[key + ['sha256']].rename(columns={'sha256': 'sha256_earlier_table'}), on=key, how='left')
+    M['sha256_equals_earlier_table'] = M.sha256 == M.sha256_earlier_table
+    M['earlier_table_has_file'] = M.sha256_earlier_table.notna()
+    ok_u = ((M.qa12_n_not_in_population == 0) & (M.qa12_n_hash_null == 0) & (M.qa12_n_hash_duplicate == 0) & (M.qa12_split_col_ok == True) & M.qa12_synthetic_like_columns.isna() & (M.qa12_pop_checked == True))
+    M['qa12_file_ok'] = ok_u
+    M['qa07_file_ok'] = ~((M.qa07_n_nonfinite_prob > 0) | (M.qa07_n_prob_out_of_0_1 > 0) | (M.qa07_n_sum_viol > 0) | (M.qa07_n_bad_label > 0) | (M.qa07_n_argmax_mismatch > 0) | (M.qa07_n_pred_below_max > 0))
+    keep = key + ['source', 'bytes', 'sha256', 'n_rows', 'qa07_n_nonfinite_prob', 'qa07_n_sum_viol', 'qa07_n_bad_label', 'qa07_n_argmax_mismatch', 'qa12_split_col_ok', 'qa12_synthetic_like_columns', 'qa12_n_hash_null', 'qa12_n_hash_duplicate',
+                    'qa12_pop_checked', 'qa12_n_not_in_population', 'qa12_pop_coverage', 'qa21p1_val_test_overlap', 'sha256_earlier_table', 'sha256_equals_earlier_table', 'earlier_table_has_file', 'qa12_file_ok', 'qa07_file_ok']
+    M[keep].to_csv(E / 'qa12_prediction_files_other_cells_read.csv', index=False)
+    n_new = len(M); ok12n = int(M.qa12_file_ok.sum()); ok07n = int(M.qa07_file_ok.sum()); eq = int(M.sha256_equals_earlier_table.sum()); has = int(M.earlier_table_has_file.sum())
+    n_all = n_read + n_new; full = (n_all == total)
+    vt2 = M[M.qa21p1_val_test_overlap.notna()]
+    scope = (f'Scope: {total} prediction files of 1,836 runs (8 each); {n_read} files of 221 runs and {n_new} files of the other 1,615 runs were read from the stored files; files expected {total}, read {n_all}. '
+             f'Of the {n_new} files read, {eq} have the sha256 of the file of the earlier per-file table ({has} files have a recorded sha256 there; {has - eq} differ; {n_new - has} not in the table).')
+    f12 = ok12 + ok12n; f07 = ok07 + ok07n; keys_note = f'VALIDATION and TEST keys of one run and phase disjoint ({int(vt.qa21p1_val_test_overlap.sum()) + int(vt2.qa21p1_val_test_overlap.sum())} shared keys over {len(vt) + len(vt2)} pairs).'
+    ALL = pd.concat([pd.read_csv(E / 'qa12_prediction_files_read.csv').assign(qa12_file_ok=True, qa07_file_ok=True, cells='checked earlier'), M[keep].assign(cells='other cells')], ignore_index=True)
+    ALL.to_csv(E / 'qa12_prediction_files_all.csv', index=False)
+    st = lambda okc: 'PASS' if (okc == n_all and full) else ('FAIL' if okc < n_all else 'PARTIAL')
+    override_rows['QA12'] = ['QA12', REL.loc['QA12']['name'], REL.loc['QA12'].layer, 'file dự đoán VALIDATION/TEST', n_all, f12, n_all - f12, st(f12), *put(E / 'qa12_prediction_files_all.csv', 'qa12_prediction_files_all.csv'), C['run_date'], C['code_commit'],
+                    'Per file: eval_split equals the split of the file; no null or duplicate enrollment_id_hash; every hash is the salted hash of a real enrollment of the same window, split and phase (rows outside the population: ' + str(int(F.qa12_n_not_in_population.sum()) + int(M.qa12_n_not_in_population.sum())) + '); no synthetic-like column name; ' + keys_note + ' ' + scope]
+    override_rows['QA07'] = ['QA07', REL.loc['QA07']['name'], REL.loc['QA07'].layer, 'file dự đoán', n_all, f07, n_all - f07, st(f07), *put(E / 'qa12_prediction_files_all.csv', 'qa07_prediction_files_all.csv'), C['run_date'], C['code_commit'],
+                    'Per file: columns present, no NaN or inf, probabilities in [0, 1], |sum of probabilities - 1| within 1e-4, y_pred equal to the argmax, labels valid, no tie below the maximum. ' + scope]
 scope = (f'Scope: {total} prediction files of 1,836 runs (8 each). Read now from the stored files of the cells of the data set: {n_read} files of 221 runs; the other {total - n_read} files of 1,615 runs are covered by the per-file table of the same check on the other cells ({n_other} files, '
          f'result: QA07 failures {bad07o}, QA12 failures {bad12o}), whose files were not read again and are not shown to be the same files (no per-file hash of the stored files is recorded for them).')
 vt = F[F.qa21p1_val_test_overlap.notna()]
@@ -88,6 +118,7 @@ R13 = pd.read_csv(C['qa13_runs']); ok13 = int((R13.verdict_final == 'PASS').sum(
 rows['QA13'] = ['QA13', REL.loc['QA13']['name'], REL.loc['QA13'].layer, 'lần chạy', 221, int(REL.loc['QA13'].n_pass), 0, 'PARTIAL', *put(C['qa13_runs'], 'qa13_runs_read.csv'), REL.loc['QA13'].run_date, REL.loc['QA13'].code_commit,
                 'Per run: sha256 of the checkpoint, the preprocessing embedded in the checkpoint equals the stored layout, best_epoch in the checkpoint equals the recorded value. Scope: 1,836 runs; 221 runs checked on the stored checkpoints and manifests (204 recurrent runs and 17 MantisV2 runs); the other 1,615 runs are covered by the per-run coverage table of the same check (every run has one checkpoint with a sha256 recorded; 69 of them taken from a sibling package), not on the checkpoints themselves.']
 shutil.copyfile(C['qa13_other_runs'], E / 'qa13_coverage_by_run.csv')
+rows.update(override_rows)
 out = pd.DataFrame([rows[f'QA{i:02d}'] for i in range(1, 25)], columns=COLS)
 out.to_csv(O / 'qa_outcomes.csv', index=False)
 print(out[['check_id', 'n_units_checked', 'n_pass', 'n_fail', 'status']].to_string())
