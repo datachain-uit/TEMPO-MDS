@@ -63,7 +63,7 @@ shutil.copyfile(C['review_table'], E / 'inputs_at_or_above_threshold_review.csv'
 ok23 = int(S.qa23_ok.sum()); r = REL.loc['QA23']
 rows['QA23'] = ['QA23', 'Kiểm toán liên hệ proxy nhãn', r.layer, r.unit, len(S), ok23, len(S) - ok23, 'PASS' if ok23 == len(S) else 'FAIL', *put(E / 'qa23_summary_by_phase.csv', 'qa23_summary_phase.csv'), C['run_date'], C['code_commit'],
                 f"Dictionary of the run: ruling 21 (eight behavioural prefix bases of CQ), ruling 67 (per-phase coverage families), and the review table (sha256 {sha(C['review_table'])[:16]}…, {len(R)} columns: " +
-                ', '.join(f'{int(n)} by {g}' for g, n in R.groupby('ground_of_the_review').size().items()) + f'). Columns at or above the threshold: {int(S.n_needs_review.sum())} column-cells; columns at or above the threshold that are not in the review table: {len(U)}; table columns not at or above the threshold in this audit: {int((~R.flagged_in_this_audit).sum())}. Thresholds and scope as registered.']
+                ', '.join(f"{int(n)} by {g.replace('review of 2026-12-24', 'author review')}" for g, n in R.groupby('ground_of_the_review').size().items()) + f'). Columns at or above the threshold: {int(S.n_needs_review.sum())} column-cells; columns at or above the threshold that are not in the review table: {len(U)}; table columns not at or above the threshold in this audit: {int((~R.flagged_in_this_audit).sum())}. Thresholds and scope as registered.']
 
 # ---- QA12, QA07, QA13: scope on every run
 F = pd.read_csv(C['files_read']); F = F[F.group != 'mantis_v0']
