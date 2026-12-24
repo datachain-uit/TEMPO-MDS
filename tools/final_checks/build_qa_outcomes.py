@@ -30,7 +30,7 @@ REUSE = {'QA01': 'QA01_detail.csv', 'QA02': 'QA02_detail.csv', 'QA03': 'QA03_det
 for cid, fn in REUSE.items():
     r = REL.loc[cid]; src = Path(C['reuse_evidence_dir']) / fn
     assert sha(src) == r.evidence_sha256, (cid, 'evidence sha256 differs from the recorded value')
-    ef, es = put(src, fn if cid != 'QA15' else 'QA15_' + fn)
+    ef, es = put(src, fn)
     rows[cid] = [cid, r['name'], r.layer, r.unit, int(r.n_units_checked), int(r.n_pass), int(r.n_fail), r.status, ef, es, r.run_date, r.code_commit,
                  f'Method: reuse of the stored result of the check on the same input; the evidence file is the output of the check on {TABLES} and the facts of the runs; its sha256 equals the recorded value.']
 # a check whose subject is the set of delivered files is run on the final file set
