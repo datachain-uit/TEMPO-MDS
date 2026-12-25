@@ -23,7 +23,7 @@ COVERAGE_BASES = {'LO': {'video_catalog_coverage', 'problem_catalog_coverage', '
 TASKS = os.environ.get('QA23_TASKS', 'CQ,LO').split(',')
 spec = importlib.util.spec_from_file_location('feature_dictionary', f'{FIX}/feature_dictionary.py')
 fd = importlib.util.module_from_spec(spec); sys.modules['feature_dictionary'] = fd; spec.loader.exec_module(fd)
-RAW = f'{REPO}/downloads/raw_views_20261108'
+RAW = os.environ.get('TEMPO_RAW_VIEWS', f'{REPO}/downloads/raw_views')
 VIEW = {'CQ': 'CQ/phase_views_v2_2', 'LO': 'LO/phase_views_v3_1_scored_signal_excluded'}
 TARGET = {'CQ': 'CQ_proximity_final', 'LO': 'performance_score'}
 REGIME = {'CQ': 'CQ_RAW_EARLY', 'LO': 'LO_FULL_EARLY'}

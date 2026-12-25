@@ -20,6 +20,8 @@ ROOT_ID = os.environ['TEMPO_DRIVE_ROOT_ID']
 RC = ['rclone', '--drive-root-folder-id', ROOT_ID]
 OUT = Path(a.out); OUT.mkdir(parents=True, exist_ok=True)
 B = 'CQ/L1_runs/S3_model/seed=42'
+# folders of the run archives of the three groups (names are read from the environment; no default is built in)
+GROUP_DIRS = {k: os.environ[v] for k, v in (('recurrent', 'TEMPO_QA12_DIR_RECURRENT'), ('mantis_w2', 'TEMPO_QA12_DIR_MANTIS_W2'), ('mantis_v0', 'TEMPO_QA12_DIR_MANTIS_V0'))}
 CLASSES = ['c0', 'c1', 'c2']; TOL = 1e-4
 SALTS = [f'{REPO}/CQ/resuilt/private/.vastai_cq_prediction_salt', f'{REPO}/CQ/resuilt/private/.cq_matched_replay_prediction_salt', f'{REPO}/CQ/resuilt/private/.mantis_w2_rerun_20261215_salt',
          f'{REPO}/downloads/private/cq_patchtst_prediction_salt']
@@ -69,20 +71,20 @@ def rcl(*args):
 # ---- the tar list
 items = []
 if a.only in (None, 'recurrent'):
-    for l in rcl('lsf', '-R', f'gdrive:{B}/r3_rerun_20261210', '--files-only').stdout.splitlines():
+    for l in rcl('lsf', '-R', f'gdrive:{B}/{GROUP_DIRS["recurrent"]}', '--files-only').stdout.splitlines():
         m = re.fullmatch(r'CQ/(W\d)/(V\d+)/([A-Z]+)/seed=42/run\.tar\.gz', l)
         if m:
-            items.append(dict(group='recurrent', path=f'{B}/r3_rerun_20261210/{l}', window=m[1], pipeline=m[2], model=m[3]))
+            items.append(dict(group='recurrent', path=f'{B}/{GROUP_DIRS["recurrent"]}/{l}', window=m[1], pipeline=m[2], model=m[3]))
 if a.only in (None, 'mantis_w2'):
-    for l in rcl('lsf', f'gdrive:{B}/r3_mantis_w2_rerun_20261215', '--files-only').stdout.splitlines():
+    for l in rcl('lsf', f'gdrive:{B}/{GROUP_DIRS["mantis_w2"]}', '--files-only').stdout.splitlines():
         m = re.fullmatch(r'mantis_cq_(W\d)_(V\d+)_seed42_rerun\.tar\.gz', l)
         if m:
-            items.append(dict(group='mantis_w2', path=f'{B}/r3_mantis_w2_rerun_20261215/{l}', window=m[1], pipeline=m[2], model='MANTIS_V2'))
+            items.append(dict(group='mantis_w2', path=f'{B}/{GROUP_DIRS["mantis_w2"]}/{l}', window=m[1], pipeline=m[2], model='MANTIS_V2'))
 if a.only in (None, 'mantis_v0'):
-    for l in rcl('lsf', f'gdrive:{B}/r3_mantis_v0_rerun_20261212', '--files-only').stdout.splitlines():
+    for l in rcl('lsf', f'gdrive:{B}/{GROUP_DIRS["mantis_v0"]}', '--files-only').stdout.splitlines():
         m = re.fullmatch(r'mantis_cq_V0_(W\d)_seed42_rerun\.tar\.gz', l)
         if m:
-            items.append(dict(group='mantis_v0', path=f'{B}/r3_mantis_v0_rerun_20261212/{l}', window=m[1], pipeline='V0', model='MANTIS_V2'))
+            items.append(dict(group='mantis_v0', path=f'{B}/{GROUP_DIRS["mantis_v0"]}/{l}', window=m[1], pipeline='V0', model='MANTIS_V2'))
 items.sort(key=lambda x: (x['group'], x['model'], x['window'], int(x['pipeline'][1:])))
 if a.limit:
     items = items[:a.limit]
@@ -97,7 +99,7 @@ if a.r2_files_dir:
                 R2[(model, r.window_id, r.pipeline_id, r.eval_split, r.phase_id)] = (r.sha256, r.n_rows)
 
 FILES, RUNS = [], []
-done = set(); fcsv = OUT / 'qa12_r3_files.csv'; rcsv = OUT / 'qa12_r3_runs.csv'
+done = set(); fcsv = OUT / 'qa12_files.csv'; rcsv = OUT / 'qa12_runs.csv'
 if fcsv.exists():
     FILES = pd.read_csv(fcsv).to_dict('records'); RUNS = pd.read_csv(rcsv).to_dict('records') if rcsv.exists() else []
     done = {(r['model'], r['window_id'], r['pipeline_id']) for r in RUNS}

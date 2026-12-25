@@ -4,11 +4,11 @@ Env: TEMPO_REPO_ROOT, QA21_OUT. Chay: python -I qa21_ab_keys_labels.py"""
 import os, glob, hashlib, itertools
 import numpy as np, pandas as pd, pyarrow.parquet as pq
 REPO = os.environ['TEMPO_REPO_ROOT']; OUT = os.environ['QA21_OUT']
-RAW = f'{REPO}/downloads/raw_views_20261108'
+RAW = os.environ.get('TEMPO_RAW_VIEWS', f'{REPO}/downloads/raw_views')
 MAIN = {'CQ': 'CQ/phase_views_v2_2', 'LO': 'LO/phase_views_v3_1_scored_signal_excluded'}
 TESTD = {'CQ': 'CQ_test', 'LO': 'LO_test'}
-REG = {'CQ': f'{REPO}/CQ/resuilt/m07_split_evidence_received_20261107/split_registry.csv',
-       'LO': f'{REPO}/LO/resuilt/lo_split_evidence_20261106/split_registry_source.csv'}
+REG = {'CQ': os.environ.get('TEMPO_SPLIT_REGISTRY_CQ', f'{REPO}/CQ/resuilt/split_evidence/split_registry.csv'),
+       'LO': os.environ.get('TEMPO_SPLIT_REGISTRY_LO', f'{REPO}/LO/resuilt/split_evidence/split_registry_source.csv')}
 
 
 def sha(p):
