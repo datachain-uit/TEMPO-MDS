@@ -23,4 +23,4 @@ tempo_fix/registries.py rev 2026-10-24):
 Nothing in this package produces a number for the paper by itself: every table it writes is traceable to the
 input facts through the run registry and the configuration digest.
 """
-__version__ = "0.3.1 (2026-11-26)"
+__version__ = "0.3.2 (2026-12-25)"

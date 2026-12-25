@@ -243,7 +243,7 @@ def test_cli_require_subgroups_and_compare_all_with(tmp_path):
     out = tmp_path / "rel_five"
     assert assemble(syn5, out, "--require-subgroups", "--compare-all-with", str(ref)) == 0
     man = json.loads((out / "meta_release_manifest.json").read_text())
-    assert man["builder_version"].startswith("metamodel 0.3.1") and man["subgroup_report"]["ok"] and len(man["rows_by_subgroup"]) == 5
+    assert man["builder_version"].startswith("metamodel 0.3.2") and man["subgroup_report"]["ok"] and len(man["rows_by_subgroup"]) == 5
     assert man["n_rows_seed_level"] == 5 * 2 * 3 * 2 * 2 * 17 * 4 * 2
     cmp_ = man["all_slice_against_reference"]
     assert cmp_["meta_dataset_seed_level"]["ok"] and cmp_["meta_dataset_seed_agg"]["ok"] and cmp_["meta_dataset_seed_level"]["max_abs_diff"] == 0.0

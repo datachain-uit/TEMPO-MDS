@@ -158,8 +158,8 @@ def test_the_control_alone_replays_a_delivery_of_0_3_0_and_adds_the_corrected_ta
     assert (t["MQ08_pass"] == (t["mean_regret_permuted"] >= t["mean_regret_model"])).all()
     assert s["dtype_preserved_passes"] == int(t["MQ08_pass"].sum()) and s["delivered_passes"] == int(t["delivered_MQ08_pass"].sum())
     assert set(s["environment"]) >= {"python", "libraries", "thread_env", "cpu_count"} and "node" not in s["environment"]
-    assert {p.name for p in (tmp_path / "nc").iterdir()} == {"mm_negative_control_r2.parquet", "mm_negative_control_r2.csv",
-                                                             "negative_control_r2_summary.json"}
+    assert {p.name for p in (tmp_path / "nc").iterdir()} == {"mm_negative_control_check.parquet", "mm_negative_control_check.csv",
+                                                             "negative_control_check_summary.json"}
     assert before == {p.name: _sha(p) for p in sorted(delivered_030.iterdir()) if p.is_file()}     # the delivered run is never touched
     assert s["run_dir"] == delivered_030.name and str(delivered_030.parent) not in json.dumps(s)   # no machine path in the summary
     assert len(res["permutations"]) == 0 and "exploratory_permutations" not in s
@@ -176,7 +176,7 @@ def test_the_labelled_permutation_table_is_separate_and_symmetric_in_learner_see
     # the registered table is the one of the run without the option
     base = E.negative_control_only(agg5, delivered_030, tmp_path / "nc0", write=False)["table"]
     pd.testing.assert_frame_equal(t, base)
-    assert (tmp_path / "nc" / "mm_negative_control_r2_permutations.parquet").exists()
+    assert (tmp_path / "nc" / "mm_negative_control_permutations.parquet").exists()
 
 
 def test_a_changed_table_or_another_configuration_is_refused(agg5, delivered_030, tmp_path):
@@ -186,7 +186,7 @@ def test_a_changed_table_or_another_configuration_is_refused(agg5, delivered_030
     args = ["negative-control", "--meta", str(tmp_path / "agg.parquet"), "--run-dir", str(delivered_030)]
     assert cli.main(args + ["--out", str(tmp_path / "a"), "--expect-digest", "0" * 64]) == 2 and not (tmp_path / "a").exists()
     assert cli.main(args + ["--out", str(tmp_path / "b"), "--expect-digest", digest]) == 0
-    assert json.loads((tmp_path / "b" / "negative_control_r2_summary.json").read_text())["config_sha256"] == digest
+    assert json.loads((tmp_path / "b" / "negative_control_check_summary.json").read_text())["config_sha256"] == digest
     # another table than the one the run read: the replays no longer equal the delivered values and no fold is comparable
     other = agg5.copy()
     ycols = [c for c in other.columns if c.startswith("acctempo_m3_cal") and pd.api.types.is_numeric_dtype(other[c])]
@@ -229,5 +229,38 @@ def test_the_environment_record_names_versions_and_threads_only(tmp_path, capsys
     rec = json.loads((tmp_path / "env.json").read_text())
     assert set(rec) == {"python", "python_implementation", "platform", "machine", "cpu_count", "learner_threads_n_jobs_minus_one", "libraries",
                         "thread_env", "metamodel_version", "env_id"}
-    assert rec["metamodel_version"].startswith("0.3.1") and {"pandas", "numpy", "lightgbm"} <= set(rec["libraries"])
+    assert rec["metamodel_version"].startswith("0.3.2") and {"pandas", "numpy", "lightgbm"} <= set(rec["libraries"])
     assert "LOKY_MAX_CPU_COUNT" in rec["thread_env"]            # the variable that sets the threads of the learners built with n_jobs=-1
+
+
+# ---------------------------------------------------------------------------------------------
+# 0.3.2 (2026-12-25): neutral output names; the control alone on a run written by version 0.3.1 or later
+# ---------------------------------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def delivered_current(agg5, tmp_path_factory):
+    """A run directory as the current version writes it: the control keeps the dtype of every state column."""
+    out = tmp_path_factory.mktemp("delivered_current")
+    run_experiment(agg5, MMConfig(**{**TINY, "protocols": ("E1-A", "E1-B")}, **FULL), out)
+    return out
+
+
+def test_the_control_alone_on_a_run_of_the_current_version_does_not_fit_the_former_assignment(agg5, delivered_current, tmp_path):
+    before = {p.name: _sha(p) for p in sorted(delivered_current.iterdir()) if p.is_file()}
+    res = E.negative_control_only(agg5, delivered_current, tmp_path / "nc", permutations=2)
+    t, p, s = res["table"], res["permutations"], res["summary"]
+    assert s["verdict"] == "PASS" and s["folds"] == s["folds_ok"] == 4 and s["delivered_control_permutation"] == C.NEG_CONTROL_DTYPE_PRESERVED
+    assert s["replay_max_abs_diff"] == 0.0 and s["replay_model_max_abs_diff"] == 0.0 and s["flags_changed"] == []
+    assert not [c for c in t.columns if c.startswith("legacy_")]
+    assert (t["replay_mean_regret_permuted"] == t["mean_regret_permuted"]).all() and (t["delivered_MQ08_pass"] == t["MQ08_pass"]).all()
+    assert (t["control_state_columns_with_changed_dtype"] == 0).all() and len(p) == 2 * len(t)
+    assert {q.name for q in (tmp_path / "nc").iterdir()} == {"mm_negative_control_check.parquet", "mm_negative_control_check.csv",
+                                                             "mm_negative_control_permutations.parquet", "mm_negative_control_permutations.csv",
+                                                             "negative_control_check_summary.json"}
+    assert before == {p.name: _sha(p) for p in sorted(delivered_current.iterdir()) if p.is_file()}     # the run is never touched
+
+
+def test_the_table_for_a_delivery_of_0_3_0_keeps_its_columns_and_their_order(agg5, delivered_030, tmp_path):
+    cols = list(E.negative_control_only(agg5, delivered_030, tmp_path / "nc", write=False)["table"].columns)
+    assert cols[cols.index("replay_abs_diff") + 1:cols.index("replay_abs_diff") + 4] == ["legacy_control_n_features", "legacy_state_columns_with_changed_dtype",
+                                                                                         "mean_regret_permuted"]
