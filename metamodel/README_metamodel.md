@@ -106,7 +106,7 @@ Căn cứ: quyết định của tác giả ngày 26/11/2026, Q-48 (b) (registry
 **Chạy lại riêng đối chứng trên một run đã giao.** Không fit lại gì ngoài đối chứng:
 
 ```
-python -m metamodel.cli negative-control --meta <release r2>/meta_dataset_seed_agg.parquet \
+python -m metamodel.cli negative-control --meta <release>/meta_dataset_seed_agg.parquet \
     --run-dir <thư mục run đã giao> --out <thư mục MỚI> --expect-digest <digest đã đóng băng> [--progress] [--permutations K]
 ```
 

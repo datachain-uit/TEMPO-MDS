@@ -285,7 +285,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     r.add_argument("--digest-only", action="store_true",
                    help="0.3.0: print the configuration and its sha256 and exit; no table is read (--meta and --out are not opened)")
     r.set_defaults(func=cmd_run)
-    n = sub.add_parser("negative-control", help="0.3.1: re-run the negative control alone on the folds and hyper-parameters of a delivered run")
+    n = sub.add_parser("negative-control", help="0.3.1: run the negative control alone on the folds and hyper-parameters of a delivered run")
     n.add_argument("--meta", required=True, help="seed-aggregated meta-dataset table the delivered run read (parquet or csv)")
     n.add_argument("--run-dir", required=True, help="directory of the delivered run (mm_config.json, mm_run_registry.parquet, mm_negative_control.parquet)")
     n.add_argument("--out", required=True, help="output directory (mm_negative_control_r2.parquet/.csv, negative_control_r2_summary.json)")
