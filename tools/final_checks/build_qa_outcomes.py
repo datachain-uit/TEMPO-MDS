@@ -96,10 +96,13 @@ def neutral_json(name, obj):
         obj['tasks'] = {re.sub(r'registry_\d+', 'window_registry', k).replace('earlier_evidence', 'split_evidence_registry'): v for k, v in obj['tasks'].items()}
         return obj, 'task keys renamed (registry source names without dates)'
     if name == 'qa17_outcome.json':
-        for k, v in list(obj.items()):
-            if isinstance(v, dict) and k == 'input_sha256':
-                obj[k] = {base(kk): vv for kk, vv in v.items()}
-        return obj, 'input file keys reduced to the file name'
+        def walk(o):
+            if isinstance(o, dict):
+                return {(base(k) if re.search(r'[\\/]', str(k)) else k): walk(v) for k, v in o.items()}
+            if isinstance(o, list):
+                return [walk(x) for x in o]
+            return base(o) if isinstance(o, str) and re.search(r'[\\/].*\.(csv|parquet|json)$', o) else o
+        return walk(obj), 'keys and values that are file paths reduced to the file name'
     return obj, 'none'
 
 

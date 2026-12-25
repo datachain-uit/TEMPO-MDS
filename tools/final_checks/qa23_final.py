@@ -66,7 +66,7 @@ LO_CANON = ['performance_score', 'video_weight', 'assignment_weight', 'exam_weig
             'assignment_ratio_catalog', 'exam_ratio_catalog', 'problem_catalog_coverage', 'problem_score_catalog_coverage',
             'tempo_legacy_unclipped_score', 'tempo_legacy_score_clipped']   # registries LO proxy contract v3, 19 truong
 LO_GRADE_GROUP = ['score_sum', 'score_mean', 'score_std', 'score_fraction_mean', 'score_fraction_std', 'correct_problem_count',
-                  'incorrect_problem_count', 'correct_ratio', 'correct_ratio_std']   # nhom current-grade cua LO (registries, LOCKED 2026-10-01)
+                  'incorrect_problem_count', 'correct_ratio', 'correct_ratio_std']   # nhom current-grade cua LO (registries)
 TYPES = {'int64': 'bigint', 'int32': 'int', 'int16': 'smallint', 'int8': 'tinyint', 'double': 'double', 'float': 'float', 'bool': 'boolean'}
 
 

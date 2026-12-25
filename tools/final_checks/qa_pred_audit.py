@@ -93,7 +93,7 @@ log(f'Drive listing of {SEEDDIR}: {len(listing)} files')
 
 
 def to_new(old_rel):
-    """old S3_model-relative path -> path in the seed=NN layout (insertion rule; fallback unique basename)"""
+    """old model-root-relative path -> path in the seed=NN layout (insertion rule; fallback unique basename)"""
     if old_rel in listing:
         return f'{SEEDDIR}/{old_rel}'
     c = by_base.get(old_rel.rsplit('/', 1)[-1], [])
