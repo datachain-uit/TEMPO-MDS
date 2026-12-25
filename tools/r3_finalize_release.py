@@ -68,4 +68,4 @@ manifest = {'meta_release_id': RID, 'created_at_utc': datetime.now(timezone.utc)
 (OUT / 'RUN_LOG.md').write_text('# Release r3\n\nr2 tables with the CQ seed-42 RNN, LSTM, GRU and BILSTM rows (204 runs, 8,160 rows; aggregate rows of the four models) replaced by the re-run with the 11-column static layout.\n'
     'Rows that differ from r2 (columns other than null_reason_map): 9,792 seed-level rows = the 8,160 re-run rows + 1,632 LO seed-42 rows (four recurrent models, subgroup ALL, B-3: multiclass_nll, cross_entropy, top_label_ece_15, multiclass_brier); aggregate table: only the 8,160 re-run rows. Every other row equals r2. null_reason_map differs in all rows (B-4). The 54 columns without a role got their role from the errata of r2 (roles v2); every NULL cell without a reason got its reason code.\n', encoding='utf8')
 (OUT / 'sha256sums.txt').write_text(''.join(f'{sha(p)}  {p.relative_to(OUT).as_posix()}\n' for p in sorted(OUT.rglob('*')) if p.is_file() and p.name != 'sha256sums.txt'), encoding='utf8')
-print('RELEASE r3 READY', len(seed), len(agg), len(index), 'parts')
+print('RELEASE READY', len(seed), len(agg), len(index), 'parts')

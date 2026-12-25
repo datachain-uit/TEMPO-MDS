@@ -28,4 +28,4 @@ for i in facts.index[mask]:
     assert facts.at[i, 'train_seconds'] <= facts.at[i, 'elapsed_seconds'] + 1e-9
 out.mkdir(parents=True, exist_ok=True)
 facts.to_csv(out / 'resource_per_run_proposed_correction.csv', index=False)
-print('Proposed facts only; 17/17 runs read from rerun history and manifest; no release modified.')
+print('Proposed facts only; 17/17 runs read from the run history and manifest; no release modified.')

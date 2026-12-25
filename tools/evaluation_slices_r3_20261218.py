@@ -1,7 +1,7 @@
 """Recompute the ALL / STRICT / OVERLAP evaluation-slice rows (74-column schema of the 26/11/2026 delivery) of the CQ seed-42 runs that were re-run in release r3.
 Slice metrics come from the saved prediction files with metrics_core.evaluation.classification_metrics (the function of the subgroup facts builder,
 tools/subgroups_phaseB/build_subgroup_facts.py); s_eff and s_leak are copied from the run's row of the r3 seed-level table. STRICT = temporal_strict_<phase> == 1, OVERLAP == 0.
-usage: python tools/evaluation_slices_r3_20261218.py --old OLD_PARQUET --r3 R3_SEED_LEVEL --out DIR [--mantis-tars DIR] [--drive-root-id ID] [--workers 4]
+usage: python tools/evaluation_slices_r3_20261218.py --old OLD_PARQUET --current SEED_LEVEL_PARQUET --out DIR [--mantis-tars DIR] [--drive-root-id ID] [--workers 4]
        [--only MODEL:W:V,...] [--validate-unchanged V1,V2,...]  (the second mode recomputes pipelines whose predictions are unchanged and compares every column with the old rows)"""
 import argparse, glob, hashlib, io, json, os, subprocess, sys, tarfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from metrics_core.evaluation import COMPOSITE_EPS, classification_metrics
 
 ap = argparse.ArgumentParser()
-ap.add_argument('--old', required=True); ap.add_argument('--r3', required=True); ap.add_argument('--out', required=True)
+ap.add_argument('--old', required=True); ap.add_argument('--current', required=True); ap.add_argument('--out', required=True)
 ap.add_argument('--mantis-tars'); ap.add_argument('--drive-root-id', default=os.environ.get('TEMPO_DRIVE_ROOT_ID', ''))
 ap.add_argument('--workers', type=int, default=4); ap.add_argument('--only'); ap.add_argument('--validate-unchanged')
 ap.add_argument('--view-glob', default='downloads/raw_views_20261108/CQ/phase_views_v2_2/*.parquet')
@@ -23,7 +23,7 @@ counts = {w: np.bincount(view[(view.window == w) & (view.split == 'train')]['CQ_
 del view
 old = pd.read_parquet(args.old)
 K = ['model_name', 'window_id', 'pipeline_id', 'eval_split', 'phase_id', 'slice']
-r3 = pd.read_parquet(args.r3, columns=None)
+r3 = pd.read_parquet(args.current, columns=None)
 r3 = r3[(r3.task == 'CQ') & (r3.seed == 42) & (r3.subgroup_axis == 'ALL')].set_index(['model_name', 'window_id', 'pipeline_id', 'eval_split', 'phase_id'])
 
 def metric_row(y, probs, w, s_eff, s_leak):

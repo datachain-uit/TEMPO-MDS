@@ -350,7 +350,7 @@ python -X utf8 -m modal run .\modal_jobs\ingest_lo_vastai_facts_app.py --mode in
 python -X utf8 -m modal run .\modal_jobs\ingest_lo_vastai_facts_app.py --mode status
 python -X utf8 -m modal run .\modal_jobs\export_lo_vastai_facts.py
 
-# LO uses the same application; its existing r2 bundle is the default.
+# LO uses the same application; its default report is the one named in DEFAULT_REPORT_ID.
 $env:VASTAI_TASK = "LO"
 $env:VASTAI_INGEST_ID = "vastai_f2_seed42_clean_20261015_r2"
 python -X utf8 -m modal run .\modal_jobs\ingest_lo_vastai_facts_app.py --mode status

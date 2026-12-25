@@ -21,7 +21,7 @@ def save(df, d, name):
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 for d in [ROOT]:
     FAM = 'PATCHTST'; s = json.loads((d / 'summary.json').read_text())
-    if s.get('revision') == 'r2': print(FAM, 'already r2'); continue
+    if s.get('revision') == 'r2': print(FAM, 'already finalised'); continue
     san = pd.read_csv(d / 'sanity_components.csv', low_memory=False)
     san = san.drop(columns=[c for c in ('probe_fit_rows', 's_leak_probe_n_eval', 'probe_score_scope', 'model_tier', 'variant_role', 'run_purpose') if c in san.columns])
     san = san.merge(ref, on=K, how='left', validate='many_to_one'); miss = int(san.probe_fit_rows.isna().sum())
@@ -48,7 +48,7 @@ for d in [ROOT]:
     rd.write_text(rd.read_text(encoding='utf-8') + '\n## r2\n\nThe package follows the `_r2` format: ' + '; '.join(s['r2_changes']) + '. `s_leak` is copied from the reference table (audit mode COPY_REFERENCE, no probe refit); `probe_fit_rows` and `s_leak_probe_n_eval` come from the reference fit and are marked in `probe_fit_rows_source`.\n', encoding='utf-8', newline='\n')
     files = sorted(p for p in d.rglob('*') if p.is_file() and p.name != 'sha256sums.txt')
     (d / 'sha256sums.txt').write_text(''.join(f'{sha(p)}  {p.relative_to(d).as_posix()}\n' for p in files), encoding='utf-8', newline='\n')
-    print(FAM, 'r2 done; commits', commits, 'probe rows missing', miss, flush=True)
+    print(FAM, 'finalised; commits', commits, 'probe rows missing', miss, flush=True)
 # upload + verify + delete local
 subprocess.run(RC + ['copy', str(ROOT), DEST, '--transfers', '4', '-q'], check=True)
 chk = subprocess.run(RC + ['check', str(ROOT), DEST, '--one-way', '--download'] if False else RC + ['check', str(ROOT), DEST, '--one-way'], capture_output=True, text=True)
