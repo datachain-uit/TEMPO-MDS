@@ -317,34 +317,71 @@ row('QA12', 'file dự đoán VALIDATION/TEST', n_all, ok12, n_all - ok12, 'PASS
     scope + f' Method: per file: eval_split equals the split of the file; no null or duplicate enrollment_id_hash; every hash is the salted hash of a real enrollment of the same window, split and phase (rows outside the population: {int(ALL.qa12_n_not_in_population.sum())}); no synthetic-like column name; VALIDATION and TEST keys of one run and phase disjoint ({int(vt.qa21p1_val_test_overlap.sum())} shared keys over {F(len(vt))} pairs).', C['run_date'], C['code_commit'])
 
 # =============================== QA13 =====================================================
+# Two evidence sets: (A) the stored evidence of the check for the runs written by their own runs (204 recurrent runs of CQ seed 42 and 17 MantisV2 runs of CQ seed 42, window W2);
+# (B) qa13_checkpoints.py, which reads the stored checkpoint of every other run (one row per run, same checks).
 SRC13 = Path(C['qa13_release_file']); assert sha(SRC13) == REL.loc['QA13'].evidence_sha256, 'QA13 evidence differs from the recorded value'
-rec = pd.read_csv(SRC13); rec = rec[~rec.scope.astype(str).str.match(r'^(CQ|LO)_')].copy()
+rec = pd.read_csv(SRC13); rec = rec[~rec.scope.astype(str).str.match(r'^(CQ|LO)_')].copy()   # the rows of the data-set runs; the other rows belong to control regimes
 rec['scope'] = 'stored_checkpoint'; rec['pass'] = rec.verdict_final == 'OK'
 mm = pd.read_csv(C['qa13_mantis']); mm['pass'] = mm.run_pass.astype(str) == 'True'
-KIND = pd.concat([pd.DataFrame(dict(kind='recurrent', model=rec.model_name, window_id=rec.window_id, pipeline_id=rec.pipeline_id, checkpoint_sha256=rec.model_pt_sha256, best_epoch_in_checkpoint=rec.ckpt_best_epoch,
-                                    best_epoch_recorded=rec.reference_best_epoch, layout_matches=rec.layout_sha_matches_recorded, **{'pass': rec['pass']})),
-                  pd.DataFrame(dict(kind='mantis', model='MANTIS_V2', window_id='W2', pipeline_id=mm.pipeline, checkpoint_sha256=mm.checkpoint_sha256, best_epoch_in_checkpoint=mm.ckpt_best_epoch,
-                                    best_epoch_recorded=mm.record_best_epoch, layout_matches=mm.same_preprocessing_across_17, **{'pass': mm['pass']}))], ignore_index=True)
-assert KIND.best_epoch_recorded.notna().all()
-put_df(KIND, 'qa13_runs.csv', sha(SRC13), f'the {len(rec)} recurrent rows of the stored evidence (the rows of the data-set runs, not the control-regime rows) and the 17 MantisV2 rows in one table; scope label renamed; pass = stored verdict_final == OK (recurrent) or run_pass (MantisV2)')
 put_df(rec.drop(columns=['pass']), 'qa13_recurrent_runs_detail.csv', sha(SRC13), f'{len(rec)} rows of the stored evidence file; scope label renamed')
 put_file(C['qa13_mantis'], 'qa13_mantis_runs_detail.csv')
-COV = pd.read_csv(C['qa13_coverage']); COV['unit'] = COV.task + '_' + COV.model + '_seed' + COV.seed.astype(str)
-chk = set(zip(KIND.model, KIND.window_id, KIND.pipeline_id))
-COV['file_checked_in_qa13_runs'] = [(m, w, p) in chk and u == 'CQ_' + m + '_seed42' for m, w, p, u in zip(COV.model, COV.window, COV.pipeline, COV.unit)]
+CK = pd.read_csv(C['qa13_checkpoint_runs']); CK['unit'] = CK.task + '_' + CK.model_name + '_seed' + CK.seed.astype(str)
+mmk = CK.family == 'mantis_probe'
+dig = CK[mmk].groupby('unit')[['spec_digest', 'encoder_digest', 'backbone_pin_sha256']].nunique()
+mm['backbone_pin_sha256'] = [hashlib.sha256(x.encode()).hexdigest() for x in mm.backbone_pin]
+cq42 = pd.concat([CK[mmk & (CK.unit == 'CQ_MANTIS_V2_seed42')][['spec_digest', 'encoder_digest', 'backbone_pin_sha256']], mm[['spec_digest', 'encoder_digest', 'backbone_pin_sha256']]])
+same_prep = {u: bool((dig.loc[u] == 1).all()) for u in dig.index}; same_prep['CQ_MANTIS_V2_seed42'] = bool((cq42.nunique() == 1).all())
+CK['C6_same_preprocessing_in_unit'] = [same_prep.get(u) if m_ else None for u, m_ in zip(CK.unit, mmk)]
+chk_cols = [c for c in CK.columns if re.match(r'^C\d', c) and c != 'C6_same_preprocessing_in_unit'] + ['model_revision_equal', 'adapter_digest_equal', 'epochs_equal']
+CK['pass'] = (CK.verdict == 'OK') & CK.C6_same_preprocessing_in_unit.fillna(True).astype(bool)
+for c in ['C1_sha_equals_recorded', 'C2_layout_in_checkpoint_equals_file', 'C3_best_epoch_equals_history_rule', 'C4_best_epoch_equals_manifest', 'C7_layout_sha_equals_manifest']:   # recurrent and PatchTST rows: every named check true
+    assert CK.loc[~mmk, c].astype(str).eq('True').all(), c
+for c in ['C1_sha_equals_recorded', 'C3_best_epoch_equals_record', 'model_revision_equal', 'adapter_digest_equal', 'epochs_equal']:   # MantisV2 rows
+    assert CK.loc[mmk, c].astype(str).eq('True').all(), c
+put_df(CK, 'qa13_checkpoint_runs.csv', sha(C['qa13_checkpoint_runs']), 'one row per run read with qa13_checkpoints.py; unit identifier and the preprocessing comparison within the unit added')
 HK = {'sha256_tar_stream': 'sha256_of_file_read_from_run_file', 'sha256_drive_listing': 'sha256_from_file_listing'}
-COV['hash_kind'] = COV.hash_kind.map(HK).fillna(COV.hash_kind)
-COV['checkpoint_kind'] = COV.checkpoint_name.map(lambda x: 'model.pt' if base(x) == 'model.pt' else 'probe_head.pt' if base(x) == 'probe_head.pt' else 'other')
-cov_out = COV[['unit', 'window', 'pipeline', 'n_checkpoint_files', 'checkpoint_kind', 'hash_kind', 'hash_value', 'ambiguity', 's1_preprocessor_sha256', 'n_manifests_for_run', 'file_checked_in_qa13_runs']]
-put_df(cov_out, 'qa13_coverage_by_run.csv', sha(C['qa13_coverage']), 'archive, package and source columns removed; checkpoint_name reduced to checkpoint_kind; hash_kind renamed; unit identifier added')
-ck = KIND.merge(COV[['model', 'window', 'pipeline', 'unit', 'hash_value']].rename(columns={'window': 'window_id', 'pipeline': 'pipeline_id'}), on=['model', 'window_id', 'pipeline_id'], how='left')
-ck = ck[ck.unit == 'CQ_' + ck.model + '_seed42']; eqh = int((ck.checkpoint_sha256 == ck.hash_value).sum())
-oth = cov_out[~cov_out.file_checked_in_qa13_runs]; hk = oth.hash_kind.value_counts().to_dict(); n13 = len(KIND); p13 = int(KIND['pass'].sum())
-row('QA13', 'lần chạy', n13, p13, n13 - p13, 'PARTIAL' if n13 < 1836 else status_of(n13 - p13), ('evidence/qa13_runs.csv', sha(E / 'qa13_runs.csv')),
-    f'Scope: {n13} of the 1,836 runs are checked on the stored checkpoints and manifests: {int((KIND.kind == "recurrent").sum())} recurrent runs of CQ seed 42 (RNN, LSTM, GRU, BILSTM) and {int((KIND.kind == "mantis").sum())} MantisV2 runs of CQ seed 42, window W2; the verdict of the recurrent runs is the stored verdict_final of the check. The other {F(1836 - n13)} runs ({oth.unit.nunique()} units) are covered only by qa13_coverage_by_run.csv: every run has one checkpoint file with a recorded sha256 '
-    f'({F(hk.get("sha256_of_file_read_from_run_file", 0))} computed by reading the file from the run file, {F(hk.get("sha256_from_file_listing", 0))} taken from the file listing); the embedded preprocessing and best_epoch of these checkpoints were not compared with the stored layout and the recorded values. '
-    f'The coverage table also lists the {n13} checked runs; for them the hash of the coverage table equals the checkpoint hash of qa13_runs.csv in {eqh} cases, because the coverage table describes the earlier checkpoint files of those cells while qa13_runs.csv holds the checkpoints of the runs checked here. '
-    'Method: per run: sha256 of the checkpoint, the preprocessing embedded in the checkpoint equals the stored layout, best_epoch in the checkpoint equals the recorded value; one checkpoint per run for all four phases.')
+COV = pd.read_csv(C['qa13_coverage']); COV['unit'] = COV.task + '_' + COV.model + '_seed' + COV.seed.astype(str)
+COV['hash_kind'] = COV.hash_kind.map(HK).fillna(COV.hash_kind); COV['checkpoint_name'] = COV.checkpoint_name.astype(str).map(base)
+COV['checkpoint_kind'] = COV.checkpoint_name.map(lambda x: 'model.pt' if x == 'model.pt' else 'probe_head.pt' if x == 'probe_head.pt' else 'other')
+put_df(COV[['unit', 'window', 'pipeline', 'n_checkpoint_files', 'checkpoint_kind', 'hash_kind', 'hash_value', 'ambiguity', 's1_preprocessor_sha256', 'n_manifests_for_run']], 'qa13_recorded_hashes_by_run.csv', sha(C['qa13_coverage']),
+       'recorded sha256 of the checkpoint of every run (earlier per-run table); archive, package and source columns removed; checkpoint_name reduced to checkpoint_kind; hash_kind renamed')
+KIND = pd.concat([pd.DataFrame(dict(unit='CQ_' + rec.model_name + '_seed42', window_id=rec.window_id, pipeline_id=rec.pipeline_id, kind='recurrent', checkpoint_sha256=rec.model_pt_sha256, **{'pass': rec['pass']})),
+                  pd.DataFrame(dict(unit='CQ_MANTIS_V2_seed42', window_id='W2', pipeline_id=mm.pipeline, kind='mantis', checkpoint_sha256=mm.checkpoint_sha256, **{'pass': mm['pass']}))], ignore_index=True)
+ALL13 = pd.concat([KIND, CK.assign(kind=np.where(mmk, 'mantis', 'recurrent_or_patchtst'))[['unit', 'window_id', 'pipeline_id', 'kind', 'checkpoint_sha256', 'pass']]], ignore_index=True)
+assert ALL13.duplicated(['unit', 'window_id', 'pipeline_id']).sum() == 0
+put_df(ALL13, 'qa13_runs.csv', sha(SRC13), f'{len(KIND)} runs of the stored evidence ({len(rec)} recurrent runs of CQ seed 42 and {len(mm)} MantisV2 runs of CQ seed 42, window W2) and {len(CK)} runs read with qa13_checkpoints.py; one table with pass per run')
+n13 = len(ALL13); p13 = int(ALL13['pass'].sum()); fam = CK.family.value_counts(); mpr = CK[mmk]
+withp = int(mpr.saved_probabilities_argmax_equals_predictions.notna().sum()); okp = int(mpr.saved_probabilities_argmax_equals_predictions.astype(str).eq('True').sum()); nop = int(len(mpr) - withp)
+st13 = 'PASS' if (n13 == 1836 and p13 == n13) else ('FAIL' if n13 == 1836 else 'PARTIAL')
+row('QA13', 'lần chạy', n13, p13, n13 - p13, st13, ('evidence/qa13_runs.csv', sha(E / 'qa13_runs.csv')),
+    f'Scope: all {F(n13)} runs are checked on the stored checkpoints: {F(len(KIND))} runs from the stored evidence of the check ({len(rec)} recurrent runs of CQ seed 42, whose verdict is the stored verdict_final, and {len(mm)} MantisV2 runs of CQ seed 42, window W2) and {F(len(CK))} runs read with qa13_checkpoints.py ({F(fam.get("checkpoint", 0))} recurrent or PatchTST runs and {F(fam.get("mantis_probe", 0))} MantisV2 runs, {CK.unit.nunique()} units). '
+    f'Limits: a checkpoint does not prove that the predictions were produced from it; the statement "one checkpoint for all four phases" rests on the code of the runner, and it can be tested on the predictions only for MantisV2 runs with stored probabilities ({okp}/{withp} saved probabilities give the stored predictions by argmax; {nop} MantisV2 runs have no stored probability files, so that comparison is not part of their check). '
+    'The checkpoint sha256 is compared with the sha256 recorded by the earlier check (qa13_recorded_hashes_by_run.csv; the earlier per-run table of that check records only whether a hash field exists, not its value, so the checkpoints are not compared with hashes of the earlier release); the adapter digest is taken from the field of the cell record and is not recomputed from the adapter file. '
+    f'Method: per run: sha256 of the checkpoint equals the recorded value; the preprocessing embedded in the checkpoint equals the stored layout of the run and its sha256 equals the one in the manifest; best_epoch in the checkpoint equals the epoch chosen from the training history by the rule of the runner and the value recorded in the manifest (recurrent and PatchTST); for MantisV2 best_epoch equals the cell record, model revision, adapter digest and epoch counts equal the record and the manifest, and the spec digest, encoder digest and backbone pin are the same for all runs of a unit.')
+
+# =============================== QA17: breakdown of the cases that cannot be checked =============
+def all_null_columns(path):
+    pf = pq.ParquetFile(path); n = pf.metadata.num_rows; out = []
+    for name in pf.schema.names:
+        col = pq.read_table(path, columns=[name]).column(0)
+        if col.null_count == n: out.append(name)
+    return out
+
+
+def category(c):
+    if c.endswith('_reason'): return '*_reason text column'
+    if c.startswith('run_id_ref'): return 'run_id_ref (provenance)'
+    if c.startswith('acctempo_m3_ref') or c.startswith('acctempo_m3_delta_ref'): return 'acctempo_m3_ref / acctempo_m3_delta_ref (TARGET role, declared domain, no values)'
+    return 'other'
+
+
+nl = [('seed_level', c) for c in all_null_columns(SEED_LEVEL)] + [('seed_agg', c) for c in all_null_columns(SEED_AGG)]
+Q17B = pd.DataFrame([dict(table=t, column=c, category=category(c)) for t, c in nl])
+put_df(Q17B, 'qa17_not_checkable_columns.csv', '', 'computed from the two tables: columns that are entirely NULL, with the category of the column')
+rq = rows['QA17']; cat_n = Q17B.groupby('category').size().to_dict(); nd = Q17B.column.nunique()
+assert len(Q17B) == o17['rows'] - p17 - f17 == 76 and 'other' not in cat_n, cat_n
+rq[12] = rq[12].replace('(columns that are entirely NULL) are NOT_CHECKABLE;', f'are NOT_CHECKABLE (columns that are entirely NULL, recomputed from the tables, qa17_not_checkable_columns.csv: {len(Q17B)} cases in {nd} distinct columns: ' + ', '.join(f'{v} {k.split(" (")[0]}' for k, v in sorted(cat_n.items())) + '; the registered rule does not count an entirely NULL column as pass);')
+rows['QA17'] = rq
 
 # =============================== differences from the table recorded before =================
 REASON = {'QA03': 'the stored row counts the full grid (71 metrics x 73,440 rows); the package counts the evaluable cells (after, before and delta all non-NULL)',
@@ -352,7 +389,7 @@ REASON = {'QA03': 'the stored row counts the full grid (71 metrics x 73,440 rows
           'QA07': 'the stored row covers 1,768 prediction files of the runs written by their own runs; the package reads all 14,688 files',
           'QA08': 'the stored row counts 8 identities x 73,440 rows; the package counts the rows with every term present per identity',
           'QA12': 'the stored row is a manifest-level check of 204 inputs with status PARTIAL; the package reads all 14,688 prediction files',
-          'QA13': 'same 221 runs; the stored row is PASS with a scope of those runs, the package states PARTIAL because 1,615 runs are covered only by the coverage table',
+          'QA13': 'same checks and status; the stored row counts the 221 runs checked then, the package covers all 1,836 runs (checkpoints of the other 1,615 runs read)',
           'QA16': 'the stored row is PASS on the files of the earlier release; the package runs the check on the final file set of the data record',
           'QA21': 'the stored row is NOT_RUN; the package runs the five conditions', 'QA23': 'the stored row is NOT_RUN; the package runs the audit'}
 dr = []
