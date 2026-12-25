@@ -326,6 +326,7 @@ mm = pd.read_csv(C['qa13_mantis']); mm['pass'] = mm.run_pass.astype(str) == 'Tru
 put_df(rec.drop(columns=['pass']), 'qa13_recurrent_runs_detail.csv', sha(SRC13), f'{len(rec)} rows of the stored evidence file; scope label renamed')
 put_file(C['qa13_mantis'], 'qa13_mantis_runs_detail.csv')
 CK = pd.read_csv(C['qa13_checkpoint_runs']); CK['unit'] = CK.task + '_' + CK.model_name + '_seed' + CK.seed.astype(str)
+CK['backbone_pin_sha256'] = [hashlib.sha256(x.encode()).hexdigest() if isinstance(x, str) else None for x in CK.backbone_pin]; CK = CK.drop(columns=['backbone_pin'])   # the pin text is replaced by its sha256
 mmk = CK.family == 'mantis_probe'
 dig = CK[mmk].groupby('unit')[['spec_digest', 'encoder_digest', 'backbone_pin_sha256']].nunique()
 mm['backbone_pin_sha256'] = [hashlib.sha256(x.encode()).hexdigest() for x in mm.backbone_pin]
@@ -338,7 +339,7 @@ for c in ['C1_sha_equals_recorded', 'C2_layout_in_checkpoint_equals_file', 'C3_b
     assert CK.loc[~mmk, c].astype(str).eq('True').all(), c
 for c in ['C1_sha_equals_recorded', 'C3_best_epoch_equals_record', 'model_revision_equal', 'adapter_digest_equal', 'epochs_equal']:   # MantisV2 rows
     assert CK.loc[mmk, c].astype(str).eq('True').all(), c
-put_df(CK, 'qa13_checkpoint_runs.csv', sha(C['qa13_checkpoint_runs']), 'one row per run read with qa13_checkpoints.py; unit identifier and the preprocessing comparison within the unit added')
+put_df(CK, 'qa13_checkpoint_runs.csv', sha(C['qa13_checkpoint_runs']), 'one row per run read with qa13_checkpoints.py; unit identifier and the preprocessing comparison within the unit added; the backbone pin text replaced by its sha256')
 HK = {'sha256_tar_stream': 'sha256_of_file_read_from_run_file', 'sha256_drive_listing': 'sha256_from_file_listing'}
 COV = pd.read_csv(C['qa13_coverage']); COV['unit'] = COV.task + '_' + COV.model + '_seed' + COV.seed.astype(str)
 COV['hash_kind'] = COV.hash_kind.map(HK).fillna(COV.hash_kind); COV['checkpoint_name'] = COV.checkpoint_name.astype(str).map(base)
