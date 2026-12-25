@@ -297,16 +297,17 @@ row('QA23', REL.loc['QA23'].unit, len(S), ok23, len(S) - ok23, 'PASS' if ok23 ==
 # =============================== QA07 and QA12: one per-file table =======================
 KEY = ['unit', 'window_id', 'pipeline_id', 'eval_split', 'phase_id']
 Q7C = ['qa07_n_nonfinite_prob', 'qa07_n_prob_out_of_0_1', 'qa07_n_sum_viol', 'qa07_n_bad_label', 'qa07_n_argmax_mismatch', 'qa07_n_pred_below_max']
-RN = {'qa21p1_val_test_overlap': 'val_test_key_overlap'}   # earlier name of the column in the files read before
-OLD = pd.read_csv(C['old_read']).rename(columns=RN); OLD = OLD[OLD.group != 'mantis_v0'].copy(); OLD['unit'] = 'CQ_' + OLD.model + '_seed42'
-NEW = pd.concat([pd.read_csv(f).rename(columns=RN) for f in C['qa07_new']], ignore_index=True); NEW['unit'] = 'CQ_' + NEW.model + '_seed42'
+def RN_of(df):   # files written before the column was renamed carry an earlier name of the same column
+    return df.rename(columns={c: 'val_test_key_overlap' for c in df.columns if re.fullmatch(r'qa\d+p\d+_val_test_overlap', c)})
+OLD = RN_of(pd.read_csv(C['old_read'])); OLD = OLD[OLD.group != 'mantis_v0'].copy(); OLD['unit'] = 'CQ_' + OLD.model + '_seed42'
+NEW = pd.concat([RN_of(pd.read_csv(f)) for f in C['qa07_new']], ignore_index=True); NEW['unit'] = 'CQ_' + NEW.model + '_seed42'
 M1 = OLD.merge(NEW[KEY + ['sha256'] + Q7C + ['qa07_max_abs_sum_err', 'qa07_n_ties']].rename(columns={c: c + '_n' for c in Q7C + ['qa07_max_abs_sum_err', 'qa07_n_ties', 'sha256']}), on=KEY, how='left')
 assert M1.sha256_n.notna().all() and (M1.sha256 == M1.sha256_n).all(), 'the files read for QA07 are not the files read for QA12'
 for c in Q7C + ['qa07_max_abs_sum_err', 'qa07_n_ties']:
     M1[c] = M1[c + '_n']
 ca = [c for c in M1.columns if c.endswith('_sha256_available')][0]; ce = [c for c in M1.columns if c.startswith('sha256_equals_') and c != 'sha256_equals_earlier'][0]
 M1['earlier_sha256_available'] = M1[ca]; M1['sha256_equals_earlier'] = M1[ce]; A1 = M1
-U_ = pd.concat([pd.read_csv(f).rename(columns=RN) for f in sorted(glob.glob(C['units_dir'] + '/*_qa_files.csv'))], ignore_index=True)
+U_ = pd.concat([RN_of(pd.read_csv(f)) for f in sorted(glob.glob(C['units_dir'] + '/*_qa_files.csv'))], ignore_index=True)
 U_ = U_[~U_.unit.isin(['CQ_RNN_seed42', 'CQ_LSTM_seed42', 'CQ_GRU_seed42', 'CQ_BILSTM_seed42']) & ~((U_.unit == 'CQ_MANTIS_V2_seed42') & (U_.window_id == 'W2'))]
 EARL = pd.read_csv(C['earlier_files'])
 M2 = U_.merge(EARL[KEY + ['sha256']].rename(columns={'sha256': 'earlier_sha256'}), on=KEY, how='left')
@@ -339,7 +340,7 @@ mm = pd.read_csv(C['qa13_mantis']); mm['pass'] = mm.run_pass.astype(str) == 'Tru
 rd = rec.drop(columns=['pass']).copy()
 rd['n_members_seen_before_predictions'] = rd.members_seen_before_predictions.map(lambda x: 0 if pd.isna(x) else len(str(x).split(';')))
 rd = rd.drop(columns=['members_seen_before_predictions'])
-rd['reference_source'] = rd.reference_source.astype(str).str.replace(r'^.*\(run_manifest best_epoch\)$', 'run manifest best_epoch', regex=True)
+rd['reference_source'] = rd.reference_source.astype(str).map(lambda x: 'stored table of the runs (best_epoch of the run manifest)' if re.search(r'\.csv', x) else x)
 put_df(rd, 'qa13_recurrent_runs_detail.csv', sha(SRC13), f'{len(rec)} rows of the stored evidence file; scope label renamed; the list of archive member names replaced by its count; reference_source text neutral')
 md = mm.drop(columns=['pass']).copy(); md['backbone_pin_sha256'] = [hashlib.sha256(x.encode()).hexdigest() for x in md.backbone_pin]; md = md.drop(columns=['backbone_pin'])
 put_df(md, 'qa13_mantis_runs_detail.csv', sha(C['qa13_mantis']), 'stored evidence file of the 17 MantisV2 runs; the backbone pin text (model description, folder path, date) replaced by its sha256')

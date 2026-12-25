@@ -43,7 +43,7 @@ for f in sorted(OUT.glob('*_qa_evidence.json')):
     e = json.loads(f.read_text(encoding='utf-8'))
     rows.append({'unit': e['unit'], 'wall_s': e['wall_seconds'], 'GB': round(e['bytes_downloaded_total'] / 1e9, 2), 'files': f"{e['files_checked']}/{e['files_expected']}", 'rows': e['QA07']['rows_checked'], 'qa07_sum_viol': e['QA07']['n_sum_viol'],
                  'qa07_argmax_viol': e['QA07']['n_pred_below_max'], 'qa07_ties': e['QA07']['n_ties'], 'qa12_not_in_pop': e['QA12']['rows_not_in_real_population'], 'qa12_rows_ne_manifest': e['QA12']['files_rows_ne_manifest'],
-                 'qa13_ckpt_field_runs': e['QA13']['runs_with_checkpoint_sha256_field'], 'qa11_nonzero_runs': e['QA11']['runs_with_nonzero'], 'qa21p1_overlap': e['QA21']['p1_val_test_overlap_total_keys'],
+                 'qa13_ckpt_field_runs': e['QA13']['runs_with_checkpoint_sha256_field'], 'qa11_nonzero_runs': e['QA11']['runs_with_nonzero'], 'val_test_key_overlap': e['QA21']['p1_val_test_overlap_total_keys'],
                  'p5_proxy_runs': e['QA21'].get('p5_runs_with_proxy_in_model_input')})
 df = pd.DataFrame(rows)
 df.to_csv(OUT / 'aggregate_units_qa5.csv', index=False)
