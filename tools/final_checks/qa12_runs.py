@@ -7,13 +7,13 @@ Streams every run tar from the Drive (read-only, nothing written to disk), check
   - row count equals the count recorded in run_manifest.json; VALIDATION and TEST keys of one (run, phase) are disjoint;
   - sha256 of the file, compared with the sha256 recorded for the same file in the per-file tables of the earlier check (when given).
 Env: TEMPO_REPO_ROOT, TEMPO_WORK_ROOT, TEMPO_DRIVE_ROOT_ID, TEMPO_EXTRA_SALT_FILES (optional, ';'-separated).
-usage: python qa12_runs.py --out OUT_DIR --r2-files-dir DIR [--only recurrent|mantis_w2|mantis_v0]"""
+usage: python qa12_runs.py --out OUT_DIR --earlier-files-dir DIR [--only recurrent|mantis_w2|mantis_v0]"""
 import argparse, hashlib, io, json, os, re, subprocess, sys, tarfile, time
 from pathlib import Path
 import numpy as np, pandas as pd, pyarrow.parquet as pq
 
 ap = argparse.ArgumentParser()
-ap.add_argument('--out', required=True); ap.add_argument('--r2-files-dir', default=None); ap.add_argument('--only', default=None); ap.add_argument('--limit', type=int, default=None)
+ap.add_argument('--out', required=True); ap.add_argument('--earlier-files-dir', default=None); ap.add_argument('--only', default=None); ap.add_argument('--limit', type=int, default=None)
 a = ap.parse_args()
 REPO = Path(os.environ['TEMPO_REPO_ROOT']).as_posix(); WORK = Path(os.environ['TEMPO_WORK_ROOT']).as_posix()
 ROOT_ID = os.environ['TEMPO_DRIVE_ROOT_ID']
@@ -90,13 +90,13 @@ if a.limit:
     items = items[:a.limit]
 log(f'{len(items)} run tars; salts available: {len(SALT_VALUES)} (values not printed)')
 
-R2 = {}
-if a.r2_files_dir:
+EARLIER = {}
+if a.earlier_files_dir:
     for model in ['RNN', 'LSTM', 'GRU', 'BILSTM', 'MANTIS_V2']:
-        p = Path(a.r2_files_dir) / f'CQ_{model}_seed42_qa_files.csv'
+        p = Path(a.earlier_files_dir) / f'CQ_{model}_seed42_qa_files.csv'
         if p.exists():
             for r in pd.read_csv(p, usecols=['window_id', 'pipeline_id', 'eval_split', 'phase_id', 'sha256', 'n_rows']).itertuples():
-                R2[(model, r.window_id, r.pipeline_id, r.eval_split, r.phase_id)] = (r.sha256, r.n_rows)
+                EARLIER[(model, r.window_id, r.pipeline_id, r.eval_split, r.phase_id)] = (r.sha256, r.n_rows)
 
 FILES, RUNS = [], []
 done = set(); fcsv = OUT / 'qa12_files.csv'; rcsv = OUT / 'qa12_runs.csv'
@@ -144,9 +144,9 @@ for it in items:
                     keys[(ph, split)] = hk; row['qa21p1_val_test_overlap'] = None
                 else:
                     row['qa21p1_val_test_overlap'] = int(np.intersect1d(hk, other).size)
-                r2 = R2.get((model, w, v, split.upper(), ph))
-                row['r2_sha256_available'] = r2 is not None
-                row['sha256_equals_r2'] = (r2[0] == row['sha256']) if r2 else None
+                earlier = EARLIER.get((model, w, v, split.upper(), ph))
+                row['earlier_sha256_available'] = earlier is not None
+                row['sha256_equals_earlier'] = (earlier[0] == row['sha256']) if earlier else None
                 rows.append(row); n_ok += 1
     except Exception as e:
         log(f'ERROR in {it["path"]}: {type(e).__name__}: {e}')
