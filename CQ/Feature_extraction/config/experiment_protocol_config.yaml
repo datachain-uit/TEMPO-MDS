@@ -19,6 +19,7 @@
   },
   "labels": {
     "cq_version": "cq_vector_proximity_v1_zero_activity_policy",
+    "cq_canonical_version": "cq_vector_proximity_v1_zero_activity_policy",
     "cq_artifact_key": "cq_labels",
     "lo_version": "lo_operational_performance_v1",
     "lo_artifact_key": "lo_labels",
@@ -28,6 +29,7 @@
   "phases": [{"phase": "P1", "ratio": 0.25}, {"phase": "P2", "ratio": 0.50}, {"phase": "P3", "ratio": 0.75}, {"phase": "P4", "ratio": 0.90}],
   "scenarios": ["hybrid"],
   "blocks": {"A": 0.60, "B": 0.0666666667, "C": 0.0666666667, "D": 0.0666666667, "E": 0.0666666667, "F": 0.0666666667, "G": 0.0666666667},
+  "temporal_blocks": {"A": 0.70, "B": 0.05, "C": 0.05, "D": 0.05, "E": 0.05, "F": 0.05, "G": 0.05},
   "outer_folds": [
     {"window": "W1", "train_blocks": ["A"], "validation_blocks": ["B"], "test_blocks": ["C"]},
     {"window": "W2", "train_blocks": ["A", "B", "C"], "validation_blocks": ["D"], "test_blocks": ["E"]},
@@ -37,6 +39,7 @@
   "label_availability": {"cq": "offering_end_exclusive = offering_end_date + 1 day", "lo": "offering_end_exclusive = offering_end_date + 1 day"},
   "split": {
     "version": "offering_label_stratified_v1",
+    "ordering_field": "course_end_time (provisional; replace with label_availability_time for final split)",
     "scheme": "chronological_A60_then_label_count_stratified_B_to_G",
     "group_unit": "offering_id; inferred pseudo_offering_id for hybrid fallback",
     "A_ordering_field": "offering_end_date",
