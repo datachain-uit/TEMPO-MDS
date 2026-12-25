@@ -1,6 +1,6 @@
 # Run guide of the CQ/LO pipeline (stages S0 to S3)
 
-This guide was the `README.md` of the repository before the release r3; it is kept unchanged below. The `README.md` now describes the repository and the reproduction of release r3.
+This guide describes the stages S0 to S3 of the pipeline. The `README.md` describes the repository and the reproduction of the meta-dataset.
 
 ## TEMPO CQ/LO experiment pipeline
 

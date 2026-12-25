@@ -13,11 +13,11 @@ abstract: "Code of the TEMPO-MDS experiments (CQ and LO tasks, phases P1-P4) and
 doi: 10.5281/zenodo.25481356
 references:
   - type: dataset
-    title: "TEMPO-MDS: meta-dataset of data-intervention effects for early multi-class prediction (release r3) and analysis tables"
+    title: "TEMPO-MDS: meta-dataset of data-intervention effects for early multi-class prediction and analysis tables"
     authors:
       - family-names: Nguyen
         given-names: Thu
         orcid: "https://orcid.org/0000-0002-0571-2117"
     doi: 10.5281/zenodo.25480978
-    version: r3
+    version: "1.0"
     license: GPL-3.0-only

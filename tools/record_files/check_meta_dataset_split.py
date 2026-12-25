@@ -1,5 +1,5 @@
-"""Checks V1 to V6 of the split of the r3 meta-dataset into two part archives (meta_dataset_r3_CQ.zip, meta_dataset_r3_LO.zip).
-usage: python check_meta_dataset_split_r3.py --final FINAL_DIR --zips ZIP_DIR --stats-zip column_statistics_r3_by_part.zip
+"""Checks V1 to V6 of the split of the meta-dataset into two part archives (meta_dataset_CQ.zip, meta_dataset_LO.zip).
+usage: python check_meta_dataset_split.py --final FINAL_DIR --zips ZIP_DIR --stats-zip column_statistics_by_part.zip
 V1 rows and columns of the four part tables; V2 column names, order and types equal to the final tables; V3 seed-level parts joined and sorted by meta_obs_id equal
 the final table cell by cell (null cells at the same positions; floats bit by bit; text and integers equal); V4 the same for the seed-aggregated table sorted by the
 eight key columns; V5 copied files byte for byte (sha256 equal to SHA256SUMS.txt of the final folder); V6 the four column-statistics files equal to SHA256SUMS.txt of the
@@ -8,15 +8,15 @@ import argparse, hashlib, io, json, re, sys, zipfile
 from pathlib import Path
 import numpy as np, pyarrow as pa, pyarrow.compute as pc, pyarrow.parquet as pq
 
-ap = argparse.ArgumentParser(); ap.add_argument('--final', required=True); ap.add_argument('--zips', required=True); ap.add_argument('--stats-zip', required=True)
+ap = argparse.ArgumentParser(); ap.add_argument('--final', required=True); ap.add_argument('--zips', required=True); ap.add_argument('--stats-zip', required=True); ap.add_argument('--qa-source', default='QA/qa_outcomes.csv'); ap.add_argument('--stats-root', default='column_statistics_by_part')
 args = ap.parse_args(); FINAL, ZIPS = Path(args.final), Path(args.zips)
 KEYS = ['task', 'window_id', 'pipeline_id', 'model_name', 'eval_split', 'phase_id', 'subgroup_axis', 'subgroup_value']
 res = []
 def chk(name, ok, detail=''):
     res.append(ok); print(('PASS ' if ok else 'FAIL ') + name + (' | ' + detail if detail else ''), flush=True)
 sha = lambda b: hashlib.sha256(b).hexdigest()
-zf = {t: zipfile.ZipFile(ZIPS / f'meta_dataset_r3_{t}.zip') for t in ('CQ', 'LO')}
-def member(t, name): return zf[t].read(f'meta_dataset_r3_{t}/{name}')
+zf = {t: zipfile.ZipFile(ZIPS / f'meta_dataset_{t}.zip') for t in ('CQ', 'LO')}
+def member(t, name): return zf[t].read(f'meta_dataset_{t}/{name}')
 def table(t, name): return pq.read_table(io.BytesIO(member(t, name)))
 src = {'seed_level': pq.read_table(FINAL / 'meta_dataset_seed_level.parquet'), 'seed_agg': pq.read_table(FINAL / 'meta_dataset_seed_agg.parquet')}
 part = {(k, t): table(t, f'meta_dataset_{k}_{t}.parquet') for k in src for t in ('CQ', 'LO')}
@@ -64,12 +64,12 @@ listed = {}
 for ln in (FINAL / 'SHA256SUMS.txt').read_text(encoding='utf-8').splitlines():
     if ln.strip(): h, n = re.split(r' \*|  ', ln.strip(), maxsplit=1); listed[n.lstrip('./')] = h
 for t in ('CQ', 'LO'):
-    for name, key in (('meta_column_dictionary.csv', 'meta_column_dictionary.csv'), ('qa_outcomes_release_r3.csv', 'QA/qa_outcomes_release_r3.csv'), ('meta_release_manifest.json', 'meta_release_manifest.json')):
+    for name, key in (('meta_column_dictionary.csv', 'meta_column_dictionary.csv'), ('qa_outcomes.csv', args.qa_source), ('meta_release_manifest.json', 'meta_release_manifest.json')):
         chk(f'V5 {t}: {name} equals the final folder (sha256 of SHA256SUMS.txt)', sha(member(t, name)) == listed[key])
 # V6
 with zipfile.ZipFile(args.stats_zip) as sz:
     sums = {}
-    for ln in sz.read('column_statistics_r3_by_part/SHA256SUMS.txt').decode('utf-8').splitlines():
+    for ln in sz.read(args.stats_root + '/SHA256SUMS.txt').decode('utf-8').splitlines():
         if ln.strip(): h, n = re.split(r'  ', ln.strip(), maxsplit=1); sums[n.strip()] = h
 for t in ('CQ', 'LO'):
     for k in ('seed_level', 'seed_agg'):
@@ -77,7 +77,7 @@ for t in ('CQ', 'LO'):
 # extra
 for t in ('CQ', 'LO'):
     names = [i.filename for i in zf[t].infolist()]
-    chk(f'extra {t}: every entry sits under meta_dataset_r3_{t}/ and entries are sorted', all(n.startswith(f'meta_dataset_r3_{t}/') for n in names) and names == sorted(names), f'{len(names)} entries')
+    chk(f'extra {t}: every entry sits under meta_dataset_{t}/ and entries are sorted', all(n.startswith(f'meta_dataset_{t}/') for n in names) and names == sorted(names), f'{len(names)} entries')
     ls = {ln.split('  ', 1)[1]: ln.split('  ', 1)[0] for ln in member(t, 'SHA256SUMS.txt').decode('utf-8').splitlines() if ln.strip()}
     chk(f'extra {t}: SHA256SUMS.txt matches the archive', all(sha(member(t, n)) == h for n, h in ls.items()) and set(ls) == {n.split('/', 1)[1] for n in names} - {'SHA256SUMS.txt'}, f'{len(ls)} files')
     pm = json.loads(member(t, 'PART_MANIFEST.json')); chk(f'extra {t}: PART_MANIFEST.json file hashes match', all(sha(member(t, n)) == h for n, h in pm['files_sha256'].items()))
