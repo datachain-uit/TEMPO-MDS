@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """QA12 (synthetic samples only in TRAIN) at prediction level, plus the VALIDATION/TEST key-disjointness part of QA21, for the CQ seed-42 runs stored as one archive per run in the remote store.
-Procedure of qa_pred_audit.py of this folder, adapted to the per-run tar layout of the run folders.
+Procedure of qa_pred_audit.py of this folder, adapted to the per-run archive layout of the run folders.
 Streams every run archive from the remote store (read-only, nothing written to disk), checks each VALIDATION/TEST prediction file in memory:
   - eval_split column equals the file split; no null/duplicate enrollment hash; no synthetic-like column name;
   - every enrollment_id_hash is the salted hash of a real enrollment of the same (window, split, phase) (salts are read into memory only, never printed or stored);
   - row count equals the count recorded in run_manifest.json; VALIDATION and TEST keys of one (run, phase) are disjoint;
   - sha256 of the file, compared with the sha256 recorded for the same file in the per-file tables of the earlier check (when given).
-Env: TEMPO_WORK_ROOT, TEMPO_STORE_CMD (command prefix of the remote-store client, including the root of the store), TEMPO_STORE_REMOTE (name of the remote), TEMPO_QA12_BASE (folder that holds the run-archive folders),
+Env: TEMPO_SEEN_FLAGS_TEMPLATE (path of the seen-flags table, '{task}' is replaced), TEMPO_STORE_CMD (command prefix of the remote-store client, including the root of the store), TEMPO_STORE_REMOTE (name of the remote), TEMPO_QA12_BASE (folder that holds the run-archive folders),
      TEMPO_QA12_DIR_RECURRENT, TEMPO_QA12_DIR_MANTIS_W2, TEMPO_QA12_DIR_MANTIS_V0 (folder names), TEMPO_QA12_PATTERN_RECURRENT, TEMPO_QA12_PATTERN_MANTIS_W2, TEMPO_QA12_PATTERN_MANTIS_V0 (regular expressions of the archive paths; groups: window, pipeline, model),
      TEMPO_SALT_FILES (';'-separated files that hold the salts; read into memory only; not needed with --qa07-only).
 usage: python qa12_runs.py --out OUT_DIR [--earlier-files-dir DIR] [--only recurrent|mantis_w2|mantis_v0] [--qa07-only]"""
@@ -28,7 +28,7 @@ CLASSES = ['c0', 'c1', 'c2']; TOL = 1e-4
 SALTS = [x for x in os.environ.get('TEMPO_SALT_FILES', '').split(';') if x]   # files that hold the salts; values are read into memory only
 SYN_NAME = re.compile(r'synth|smote|augment|generated|is_syn|ledger', re.I)
 SALT_VALUES = [Path(f).read_bytes().decode('utf-8').rstrip('\n') for f in SALTS if Path(f).exists()]
-flags = None if a.qa07_only else pd.read_parquet(f'{WORK}/phaseB/seen_flags_CQ.parquet', columns=['window_id', 'split_name', 'phase_id', 'enrollment_id'])
+flags = None if a.qa07_only else pd.read_parquet(os.environ['TEMPO_SEEN_FLAGS_TEMPLATE'].format(task='CQ'), columns=['window_id', 'split_name', 'phase_id', 'enrollment_id'])
 POP = {}
 
 
@@ -67,7 +67,7 @@ def rcl(*args):
     return subprocess.run(RC + list(args), capture_output=True, text=True)
 
 
-# ---- the tar list
+# ---- the archive list
 items = []
 if a.only in (None, 'recurrent'):
     for l in rcl('lsf', '-R', f'{REMOTE}:{B}/{GROUP_DIRS["recurrent"]}', '--files-only').stdout.splitlines():
@@ -87,7 +87,7 @@ if a.only in (None, 'mantis_v0'):
 items.sort(key=lambda x: (x['group'], x['model'], x['window'], int(x['pipeline'][1:])))
 if a.limit:
     items = items[:a.limit]
-log(f'{len(items)} run tars; salts available: {len(SALT_VALUES)} (values not printed)')
+log(f'{len(items)} run archives; salts available: {len(SALT_VALUES)} (values not printed)')
 
 EARLIER = {}
 if a.earlier_files_dir:
@@ -148,9 +148,9 @@ for it in items:
                     row.update(qa12_pop_checked=True, qa12_pop_size=int(len(pop)), qa12_n_not_in_population=int((~inpop).sum()), qa12_pop_coverage=float(len(np.unique(hk[inpop])) / len(pop)))
                 other = keys.pop((ph, 'test' if split == 'validation' else 'validation'), None)
                 if other is None:
-                    keys[(ph, split)] = hk; row['qa21p1_val_test_overlap'] = None
+                    keys[(ph, split)] = hk; row['val_test_key_overlap'] = None
                 else:
-                    row['qa21p1_val_test_overlap'] = int(np.intersect1d(hk, other).size)
+                    row['val_test_key_overlap'] = int(np.intersect1d(hk, other).size)
                 earlier = EARLIER.get((model, w, v, split.upper(), ph))
                 row['earlier_sha256_available'] = earlier is not None
                 row['sha256_equals_earlier'] = (earlier[0] == row['sha256']) if earlier else None

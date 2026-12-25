@@ -47,7 +47,7 @@ PAT_MAN = re.compile(r'(?:^|/)runs/(W\d)/(V\d+)/(result/probe_head\.pt|result/f3
 KEEP_REC = {'model.pt', 'train_history.parquet', 'feature_layout.json', 'run_manifest.json'}
 
 
-def stream_tar(path, want, stop_when):
+def stream_archive(path, want, stop_when):
     """stream an archive from the remote store; call want(name)->bool to decide which members to read; stop_when(got)->bool"""
     p = subprocess.Popen(RC + ['cat', f'{REMOTE}:{path}'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL); got = {}
     try:
@@ -138,7 +138,7 @@ def process_package(item):
     kind, path, keys, task, seed = item
     wait_mem(); out = []
     try:
-        if kind == 'tar':
+        if kind == 'archive':
             first = keys[0]; is_man = first[1] == 'MANTIS_V2'
             want_keys = {(k[3], k[4]) for k in keys}   # (window, pipeline)
             if is_man:
@@ -146,7 +146,7 @@ def process_package(item):
                     m = PAT_MAN.search(n); return bool(m) and (m.group(1), m.group(2)) in want_keys
                 def stop(got):
                     return all(all(f'{w}/{v}/{x}' in {g.split('runs/')[-1] for g in got} for x in ('result/probe_head.pt', 'result/f3_cell_record.json', 'run_manifest.json', 'predictions/test_P4.parquet')) for w, v in want_keys)
-                got = stream_tar(path, want, stop)
+                got = stream_archive(path, want, stop)
                 for k in keys:
                     pre = f'runs/{k[3]}/{k[4]}/'
                     files = {n.split(pre)[-1]: v for n, v in got.items() if pre in n}
@@ -156,7 +156,7 @@ def process_package(item):
                     m = PAT_REC.search(n); return bool(m) and m.group(6) in KEEP_REC and (m.group(2), m.group(3)) in want_keys
                 need = len(want_keys) * 4
                 def stop(got): return len(got) >= need and all(any(n.endswith(f'/{w}/{v}/{keys[0][1]}/seed={keys[0][2]}/{f}') for n in got) for w, v in want_keys for f in ('model.pt', 'train_history.parquet', 'feature_layout.json', 'run_manifest.json'))
-                got = stream_tar(path, want, stop)
+                got = stream_archive(path, want, stop)
                 for k in keys:
                     tail = f'/{k[3]}/{k[4]}/{k[1]}/seed={k[2]}/'
                     files = {n.rsplit('/', 1)[-1]: v for n, v in got.items() if tail in '/' + n}
@@ -189,7 +189,7 @@ print('runs to read', len(READ), flush=True)
 merged = {}
 for r in READ.itertuples():
     key = (r.task, r.model_name, r.seed, r.window_id, r.pipeline_id)
-    if r.package_kind == 'archive': merged.setdefault(('tar', r.package_path, r.task, r.seed), []).append(key)
+    if r.package_kind == 'archive': merged.setdefault(('archive', r.package_path, r.task, r.seed), []).append(key)
     else: merged[('loose', r.package_path + '#' + '|'.join(map(str, key)), r.task, r.seed)] = [key]
 work = [(kind, path.split('#')[0], keys, task, seed) for (kind, path, task, seed), keys in merged.items()]
 print('packages', len(work), flush=True)

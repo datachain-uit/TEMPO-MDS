@@ -5,8 +5,8 @@ One unit = (task, model, seed) = 51 runs (3 windows x 17 pipelines) x 2 splits x
 The prediction files are never written to disk when they come from an archive (the archive is read as a stream, each member is checked in memory).
 Loose files are copied to --tmp, checked and deleted. Salts are only read into memory (to test that every prediction hash is a real enrollment), never printed or stored.
 
-usage:  python qa_pred_audit.py LO PATCHTST 43 --out OUT_DIR [--tmp TMP_DIR] [--only-tar NAME] [--no-population]
-env:    TEMPO_REPO_ROOT, TEMPO_WORK_ROOT, TEMPO_STORE_CMD, TEMPO_STORE_REMOTE, TEMPO_STORE_MODEL_ROOT, TEMPO_STORE_S1_ROOT, TEMPO_STORE_S2_ROOT ('{task}' is replaced), TEMPO_SALT_FILES,
+usage:  python qa_pred_audit.py LO PATCHTST 43 --out OUT_DIR [--tmp TMP_DIR] [--only-archive NAME] [--no-population]
+env:    TEMPO_REPO_ROOT, TEMPO_WORK_ROOT, TEMPO_STORE_CMD, TEMPO_STORE_REMOTE, TEMPO_STORE_MODEL_ROOT, TEMPO_STORE_S1_ROOT, TEMPO_STORE_S2_ROOT ('{task}' is replaced), TEMPO_SALT_FILES, TEMPO_SOURCE_CATALOGUE, TEMPO_SEEN_FLAGS_TEMPLATE ('{task}' is replaced), TEMPO_STORE_COPY_ARGS,
         TEMPO_SOURCE_PREFER, TEMPO_SOURCE_DENY, TEMPO_TRUNCATED_ARCHIVES (';'-separated lists)
 output: OUT_DIR/<UNIT>_qa_files.csv   one row per prediction file (QA07, QA12 and QA21-part1 columns)
         OUT_DIR/<UNIT>_qa_runs.csv    one row per run (QA13, QA11, QA21 parts, links to S1/S2 manifests)
@@ -39,7 +39,7 @@ SALTS = [x for x in os.environ.get('TEMPO_SALT_FILES', '').split(';') if x]   # 
 # source ranking and truncated archives: lists of path fragments / file names given by the environment (';'-separated); empty by default
 PREFER = [x for x in os.environ.get('TEMPO_SOURCE_PREFER', '').split(';') if x]
 DENY = [x for x in os.environ.get('TEMPO_SOURCE_DENY', '').split(';') if x]
-TRUNCATED_TARS = set(x for x in os.environ.get('TEMPO_TRUNCATED_ARCHIVES', '').split(';') if x)
+TRUNCATED_ARCHIVES = set(x for x in os.environ.get('TEMPO_TRUNCATED_ARCHIVES', '').split(';') if x)
 # 19 canonical LO label-proxy fields of LO/registries.py::LO_PROXY_CONTRACT (every _P1.._P4 variant is also a proxy); CQ has no flat list (feature dictionary needed) -> part 5 not evaluated for CQ
 LO_PROXY = {'performance_score', 'video_weight', 'assignment_weight', 'exam_weight', 'course_weight_total', 'watched_videos', 'video_counts', 'watch_percent', 'video_catalog_coverage',
             'assignment_problem_catalog_count', 'exam_problem_catalog_count', 'assignment_best_correct_sum', 'exam_best_correct_sum', 'assignment_ratio_catalog', 'exam_ratio_catalog',
@@ -50,7 +50,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument('task'); ap.add_argument('model'); ap.add_argument('seed', type=int)
 ap.add_argument('--out', required=True)
 ap.add_argument('--tmp', default=None)
-ap.add_argument('--only-tar', default=None, help='process only the tar whose basename equals this (smoke test / partial run)')
+ap.add_argument('--only-archive', default=None, help='process only the archive whose basename equals this (smoke test / partial run)')
 ap.add_argument('--no-population', action='store_true', help='skip the salted hash check against the real enrollment population (QA12 part c)')
 ap.add_argument('--seed-folder-layout', default='seed={seed}', help='folder under the model root holding the unit')
 args = ap.parse_args()
@@ -81,7 +81,7 @@ def rank(path):
 
 
 # ---------------------------------------------------------------- locate sources (catalogue + listing of the seed folder)
-cat = pd.read_parquet(f'{WORK}/phaseB/pred_files_unified.parquet')
+cat = pd.read_parquet(os.environ['TEMPO_SOURCE_CATALOGUE'])   # one row per prediction file with its source (see build_source_catalog.py)
 cat = cat[(cat.task == TASK) & (cat.model_name == MODEL) & (cat.seed == SEED)]
 S3 = os.environ['TEMPO_STORE_MODEL_ROOT'].format(task=TASK)   # folder of the store that holds the model runs of the task
 SEEDDIR = f'{S3}/' + args.seed_folder_layout.format(seed=SEED)
@@ -103,7 +103,7 @@ def to_new(old_rel):
 need = {}
 unresolved = set()
 for r in cat.itertuples():
-    old_rel = r.path[len(S3) + 1:] if r.kind == 'tar' and r.path.startswith(S3 + '/') else r.path
+    old_rel = r.path[len(S3) + 1:] if r.kind == 'archive' and r.path.startswith(S3 + '/') else r.path
     new = to_new(old_rel)
     if new is None:
         unresolved.add(old_rel); continue
@@ -113,23 +113,23 @@ if len(need) != 408:
 WANT = set(need)
 RUNS = sorted({(w, v) for (w, v, _, _) in WANT})
 
-# choose one source per key (loose first, then best-ranked tar; same policy as run_unit.py)
-tar_keys, loose_keys, got = {}, {}, set()
+# choose one source per key (loose first, then best-ranked archive; same policy as run_unit.py)
+archive_keys, loose_keys, got = {}, {}, set()
 for k, srcs in need.items():
     loose = sorted((x for x in srcs if x[0] == 'loose'), key=lambda x: rank(x[1]))
-    tars = sorted((x for x in srcs if x[0] == 'tar' and Path(x[1]).name not in TRUNCATED_TARS), key=lambda x: rank(x[1])) or sorted((x for x in srcs if x[0] == 'tar'), key=lambda x: rank(x[1]))
+    tars = sorted((x for x in srcs if x[0] == 'archive' and Path(x[1]).name not in TRUNCATED_ARCHIVES), key=lambda x: rank(x[1])) or sorted((x for x in srcs if x[0] == 'archive'), key=lambda x: rank(x[1]))
     if loose and rank(loose[0][1]) < 2:
         loose_keys[k] = loose[0][1]
     elif tars:
-        tar_keys.setdefault(tars[0][1], set()).add(k)
+        archive_keys.setdefault(tars[0][1], set()).add(k)
     elif loose:
         loose_keys[k] = loose[0][1]
-if args.only_tar:
-    tar_keys = {t: ks for t, ks in tar_keys.items() if Path(t).name == args.only_tar}
+if args.only_archive:
+    archive_keys = {t: ks for t, ks in archive_keys.items() if Path(t).name == args.only_archive}
     loose_keys = {}
-    WANT = set().union(*tar_keys.values()) if tar_keys else set()
+    WANT = set().union(*archive_keys.values()) if archive_keys else set()
     RUNS = sorted({(w, v) for (w, v, _, _) in WANT})
-log(f'plan: {len(WANT)} files wanted, {len(tar_keys)} tars, {len(loose_keys)} loose files')
+log(f'plan: {len(WANT)} files wanted, {len(archive_keys)} archives, {len(loose_keys)} loose files')
 
 # ---------------------------------------------------------------- population of real enrollments (salted hashes, in memory only)
 SALT_VALUES = []
@@ -137,7 +137,7 @@ POP = {}
 flags = None
 if not args.no_population:
     SALT_VALUES = [Path(f).read_bytes().decode('utf-8').rstrip('\n') for f in SALTS if Path(f).exists()]
-    flags = pd.read_parquet(f'{WORK}/phaseB/seen_flags_{TASK}.parquet', columns=['window_id', 'split_name', 'phase_id', 'enrollment_id'])
+    flags = pd.read_parquet(os.environ['TEMPO_SEEN_FLAGS_TEMPLATE'].format(task=TASK), columns=['window_id', 'split_name', 'phase_id', 'enrollment_id'])
 
 
 def hkey(h):
@@ -216,9 +216,9 @@ def check_file(w, v, split, phase, data, source):
     other = KEYS.pop((w, v, phase, 'test' if split == 'validation' else 'validation'), None)
     if other is None:
         KEYS[(w, v, phase, split)] = keys
-        row['qa21p1_val_test_overlap'] = None
+        row['val_test_key_overlap'] = None
     else:
-        row['qa21p1_val_test_overlap'] = int(np.intersect1d(keys, other).size)
+        row['val_test_key_overlap'] = int(np.intersect1d(keys, other).size)
     row['_k'] = (w, v, split, phase)
     FILES.append(row)
     return row
@@ -265,7 +265,7 @@ class Counting(io.RawIOBase):
 
 
 # ---------------------------------------------------------------- 1) tars (streamed, nothing written to disk)
-for tar_new, keys in sorted(tar_keys.items(), key=lambda x: -len(x[1])):
+for tar_new, keys in sorted(archive_keys.items(), key=lambda x: -len(x[1])):
     todo = keys - got
     if not todo:
         continue
@@ -285,7 +285,7 @@ for tar_new, keys in sorted(tar_keys.items(), key=lambda x: -len(x[1])):
                 else:
                     take_aux(mem.name, a.extractfile(mem).read() if mem.size < (1 << 24) else b'')
     except Exception as e:
-        log(f'tar {tar_new}: {type(e).__name__}: {e}')
+        log(f'archive {tar_new}: {type(e).__name__}: {e}')
     while p.stdout.read(1 << 20):
         BYTES['archive_stream'] += 0
     p.wait()
@@ -303,7 +303,7 @@ if loose_keys:
         files = list(part.values()) + [x.rsplit('/predictions/', 1)[0] + '/run_manifest.json' for x in part.values() if '/predictions/' in x]
         lst.write_text('\n'.join(sorted(set(files))) + '\n', encoding='utf-8')
         dst = TMP / '_loose'
-        subprocess.run(RC + ['copy', f'{REMOTE}:{SEEDDIR}', str(dst), '--files-from', str(lst), '--transfers', '2', '--retries', '5'], capture_output=True, text=True)
+        subprocess.run(RC + ['copy', f'{REMOTE}:{SEEDDIR}', str(dst), '--files-from', str(lst)] + shlex.split(os.environ.get('TEMPO_STORE_COPY_ARGS', '')), capture_output=True, text=True)
         for k, r_ in part.items():
             f = dst / r_
             if f.exists() and f.stat().st_size:
@@ -440,7 +440,7 @@ ev['QA13'] = {'runs': len(rdf), 'runs_with_checkpoint_sha256_field': int(rdf.qa1
               'runs_with_s1_preprocessor_sha256': int(rdf.qa13_s1_preprocessor_sha256.notna().sum()) if len(rdf) and 'qa13_s1_preprocessor_sha256' in rdf else 0, 'protocols': sorted(rdf.qa13_protocol.dropna().unique().tolist()) if len(rdf) else []}
 ev['QA11'] = {'runs': len(rdf), 'runs_linked_to_s1': int(rdf.s1_pipeline.notna().sum()) if len(rdf) else 0, 'sum_future_imputed_cells_over_linked_runs': float(rdf.qa11_future_imputed_cells_total.sum()) if 'qa11_future_imputed_cells_total' in rdf else None,
               'runs_with_nonzero': int((rdf.qa11_future_imputed_cells_total > 0).sum()) if 'qa11_future_imputed_cells_total' in rdf else None}
-ev['QA21'] = {'p1_val_test_overlap_total_keys': vc(fdf, 'qa21p1_val_test_overlap'), 'p1_pairs_checked': int(fdf.qa21p1_val_test_overlap.notna().sum()) if n_files else 0,
+ev['QA21'] = {'p1_val_test_overlap_total_keys': vc(fdf, 'val_test_key_overlap'), 'p1_pairs_checked': int(fdf.val_test_key_overlap.notna().sum()) if n_files else 0,
               'p3_runs_fit_scope_train': int(rdf.qa21p3_fit_scope.astype(str).str.startswith('TRAIN').sum()) if 'qa21p3_fit_scope' in rdf else 0, 'p3_runs_fit_rows_le_train_rows': int((rdf.qa21p3_fit_rows <= rdf.qa21p3_train_rows).sum()) if 'qa21p3_fit_rows' in rdf else 0,
               'p3_runs_transform_only': int((rdf.qa21p3_validation_test_mode == 'TRANSFORM_ONLY').sum()) if 'qa21p3_validation_test_mode' in rdf else 0,
               'p5_model_input_runs_checked_LO_contract': int(rdf.qa21p5_proxy_in_model_input.notna().sum()) if 'qa21p5_proxy_in_model_input' in rdf else 0, 'p5_runs_with_proxy_in_model_input': int((rdf.qa21p5_proxy_in_model_input > 0).sum()) if 'qa21p5_proxy_in_model_input' in rdf else 0,

@@ -176,18 +176,18 @@ ev, _ = copy_stored('QA05', 'QA05_QA15_unit_summary_aggregation.csv')
 d5 = pd.read_csv(STORED / 'QA05_QA15_unit_summary_aggregation.csv'); d5['summary_json'] = d5.unit + '/summary.json'
 ev5 = put_df(d5, 'QA05_QA15_unit_summary_aggregation.csv', sha(STORED / 'QA05_QA15_unit_summary_aggregation.csv'), 'column summary_json reduced to <unit>/summary.json')
 okS = d5.unit_status.isin(['PASS', 'PASS_WITH_REPORTED_DIFFS']); pw = d5[d5.unit_status == 'PASS_WITH_REPORTED_DIFFS']
-row('QA05', REL.loc['QA05'].unit, len(d5), int(okS.sum()), int((~okS).sum()), status_of(int((~okS).sum())), ev5,
-    f'Method: reuse. Reads the facts of the 36 units and the sample-level predictions: the ALL row recomputed from the predictions is compared with the facts table, column by column, threshold 1e-6. In the evidence file {int((d5.unit_status == "PASS").sum())} units have unit_status PASS and {len(pw)} units ({", ".join(pw.unit)}) PASS_WITH_REPORTED_DIFFS; for these four the file shows {int(pw.n_columns_compared.iloc[0])} columns compared (the other units {int(d5[d5.unit_status == "PASS"].n_columns_compared.iloc[0])}), a largest difference of {pw.max_diff_all_columns.max():.2g}, no column above 1e-6 and the flag over_1e-6_only_report_only_columns = True. Both statuses count as pass. Scope: the ALL rows of the 36 units; subgroup rows use the same function on the same predictions and have no independent facts table. The evidence file is shared with QA15; its path column holds unit names only.')
+row('QA05', 'unit (ALL row recomputed from the predictions, compared with the facts table)', len(d5), int(okS.sum()), int((~okS).sum()), status_of(int((~okS).sum())), ev5,
+    f'Scope: the ALL rows of the 36 units; subgroup rows use the same function on the same predictions and have no independent facts table. Method: reuse. Reads the facts of the 36 units and the sample-level predictions: the ALL row recomputed from the predictions is compared with the facts table, column by column, threshold 1e-6. In the evidence file {int((d5.unit_status == "PASS").sum())} units have unit_status PASS and {len(pw)} units ({", ".join(pw.unit)}) PASS_WITH_REPORTED_DIFFS; for these four the file shows {int(pw.n_columns_compared.iloc[0])} columns compared (the other units {int(d5[d5.unit_status == "PASS"].n_columns_compared.iloc[0])}), a largest difference of {pw.max_diff_all_columns.max():.2g}, no column above 1e-6 and the flag over_1e-6_only_report_only_columns = True. Both statuses count as pass. The evidence file is shared with QA15; its path column holds unit names only.')
 nf15 = int(((d5.qa15_violations > 0) | (d5.hash_unmatched > 0) | (d5.no_salt_match_n > 0) | (d5.files_missing_n > 0) | (~d5.components_sha_in_release_manifest.astype(bool))).sum())
-row('QA15', REL.loc['QA15'].unit, len(d5), len(d5) - nf15, nf15, status_of(nf15), ev5,
-    f'Method: reuse. Reads the summaries of the 36 units ({int(d5.runs.sum()):,} runs): qa15_violations = {int(d5.qa15_violations.sum())} (seen_offering != 0 on the evaluation rows, computed from predictions and seen flags), hash_unmatched = {int(d5.hash_unmatched.sum())}, no missing salt ({int(d5.no_salt_match_n.sum())}) or file ({int(d5.files_missing_n.sum())}); {int(d5.components_sha_in_release_manifest.astype(bool).sum())}/36 subgroup component tables equal the sha256 recorded in the manifest. The table has no seen_offering column, so the check is at unit level. The evidence file is shared with QA05.')
+row('QA15', 'unit (task x model x seed; 1,836 runs)', len(d5), len(d5) - nf15, nf15, status_of(nf15), ev5,
+    f'Scope: unit level (the table has no seen_offering column, so the seen flag is not checked on the rows of the table). Method: reuse. Reads the summaries of the 36 units ({int(d5.runs.sum()):,} runs): qa15_violations = {int(d5.qa15_violations.sum())} (seen_offering != 0 on the evaluation rows, computed from predictions and seen flags), hash_unmatched = {int(d5.hash_unmatched.sum())}, no missing salt ({int(d5.no_salt_match_n.sum())}) or file ({int(d5.files_missing_n.sum())}); {int(d5.components_sha_in_release_manifest.astype(bool).sum())}/36 subgroup component tables equal the sha256 recorded in the manifest. The evidence file is shared with QA05.')
 # QA06
 put_file(stored('QA06', 'QA06_detail.csv'), 'QA06_detail.csv'); ev = put_df(Q6, 'qa06_summary.csv', sha(STORED / 'QA06_detail.csv'), 'computed from the table (denominators)')
 nf6 = int(q6d['rows_failing_any_test']); n6 = int(q6d['rows_total'])
 nullrows = ', '.join(f'{r.model_name} {int(r.rows):,}' for r in nul.itertuples())
 row('QA06', REL.loc['QA06'].unit, n6, n6 - nf6, nf6, status_of(nf6), ev,
     f'Scope: all {F(n6)} rows have at least one quantity to check; the ALL rows of the LO seed-42 recurrent units ({nullrows}; {F(int(cm_null.sum()))} rows) have no confusion_matrix, so for them only n_eval_samples is checked through the SEEN/UNSEEN split (3,264 matrix partition cells cannot be checked); {F(len(pcs))} rows have per_class_support (the stored list records 0 such rows, so the per-class-support sum test was not evaluated there; recomputed from the table: {pcs_bad} rows whose sum differs from n_eval_samples). '
-    'Method: reuse. Reads the seed-level table: sum of confusion_matrix = n_eval_samples; sums of c*_support = n_eval_samples; row sums = support; column sums = predicted_count; SEEN + UNSEEN = ALL on the matrices and on n_eval_samples. 12,920 confusion_matrix cells are stored as numpy repr strings and were parsed with a regular expression. No sample-level predictions are read.')
+    'Method: reuse. Reads the seed-level table: sum of confusion_matrix = n_eval_samples; sums of c*_support = n_eval_samples; row sums = support; column sums = predicted_count; SEEN + UNSEEN = ALL on the matrices and on n_eval_samples. 12,920 confusion_matrix cells are stored as numpy repr strings and were parsed with a regular expression. No sample-level predictions are read.', C['run_date'], C['code_commit'])
 # QA08
 put_file(stored('QA08', 'QA08_detail.csv'), 'QA08_detail.csv'); ev = put_df(Q8, 'qa08_summary.csv', sha(STORED / 'QA08_detail.csv'), 'computed from the table (rows evaluated per identity)')
 q8n = int(Q8.rows_evaluated.sum()); q8v = int(Q8.n_violations.sum())
@@ -202,7 +202,7 @@ put_file(stored('QA10', 'QA10_detail.csv'), 'QA10_detail.csv'); ev = put_df(Q10,
 d10 = pd.read_csv(STORED / 'QA10_detail.csv'); d10a = d10[d10.is_ALL_slice.astype(bool)]; nf = int((~d10a.fixed_ok.astype(bool)).sum())
 row('QA10', REL.loc['QA10'].unit, len(d10a), len(d10a) - nf, nf, status_of(nf), ev,
     f'Scope: the {F(len(d10a))} ALL/ALL groups = {int(units_in)} units x {len(d10a) // int(units_in)} groups (3 windows x 17 pipelines x 2 splits); all units are included (qa10_summary.csv). The SEEN/UNSEEN subgroup groups (14,688) are listed in the stored output; their support changes with the phase by design (the seen flag is computed at the cutoff of each phase) and they are not counted as violations. '
-    'Method: reuse. Reads the seed-level table: c0/c1/c2_support of the evaluation set is equal across P1-P4 in every ALL/ALL group (task, window, split, model, seed, pipeline).')
+    'Method: reuse. Reads the seed-level table: c0/c1/c2_support of the evaluation set is equal across P1-P4 in every ALL/ALL group (task, window, split, model, seed, pipeline).', C['run_date'], C['code_commit'])
 # QA11
 ev, o11 = copy_stored('QA11', 'QA11_tensor_check.json'); bt = o11['by_task']
 n11 = sum(t['cells_checked'] for t in bt); nf11 = sum(t['cells_nan'] + t['cells_not_equal_own_column_constant'] + t['mask_cells_not_0'] + t['flag_cells_not_0'] for t in bt)
@@ -215,11 +215,23 @@ row('QA14', REL.loc['QA14'].unit, o14['run_rows'], o14['run_rows'] - o14['violat
     f'Scope: the shared feature tables of the hybrid scenario and the two views, not each unit or run file; the {o14["runs_bound"]} runs of CQ seed 42 (recurrent models) are bound to these inputs by manifest identifiers (data release id, input manifest sha256, split, phase, dictionary, label, layout sha256: {o14["runs_with_any_field_different"]} runs with a different field); the static layout of 11 columns and the control-regime inputs are not checked. '
     f'Method: reuse. Six input checks (prefix nesting, label identity, split identity, future perturbation, cutoff equality, cardinality): {o14["run_rows"]} rows, {o14["violations_run"]} violations, 100% of the sample; the checks do not use checkpoints, predictions or GPU.')
 # QA17
-ev, o17 = copy_stored('QA17', 'qa17_outcome.json'); sc = o17['status_counts']
-p17 = sum(v for k, v in sc.items() if k.endswith(':PASS')); nc17 = sum(v for k, v in sc.items() if k.endswith('NOT_CHECKABLE')); f17 = o17['rows'] - p17 - nc17
-row('QA17', REL.loc['QA17'].unit, o17['rows'], p17, f17, o17['status'], ev,
-    f'Scope: {F(o17["rows"])} column cases (seed-level 561 + seed-aggregated 1,797); {F(p17)} are checked and pass, {nc17} (columns that are entirely NULL) are NOT_CHECKABLE; pass + fail = {F(p17 + f17)} of {F(o17["rows"])}, so the row is PARTIAL. '
-    'Method: reuse. Reads both tables and the unit dictionaries; the cost cross-checks pass; the value-domain check finds 0 columns outside the domain.')
+ev_json, o17 = copy_stored('QA17', 'qa17_outcome.json')
+ssum = {l.split(' *./')[1].strip(): l.split(' *./')[0] for l in open(RD / 'SHA256SUMS.txt', encoding='utf8') if ' *./' in l}
+parts17 = []
+for t_, rel_ in (('seed_level', 'QA17/qa17/qa17_seed_level.csv'), ('seed_agg', 'QA17/qa17/qa17_seed_agg.csv')):
+    assert sha(RD / rel_) == ssum[rel_], rel_ + ': sha256 differs from the hash list of the data set'
+    parts17.append(pd.read_csv(RD / rel_))
+Q17 = pd.concat(parts17, ignore_index=True)
+ev17 = put_df(Q17, 'qa17_columns.csv', ';'.join(ssum[r_] for r_ in ('QA17/qa17/qa17_seed_level.csv', 'QA17/qa17/qa17_seed_agg.csv')), 'the two per-column files of the stored output concatenated (table column kept); sha256 of each verified against the hash list of the data set')
+n17 = len(Q17); p17 = int((Q17.status == 'PASS').sum()); nc17 = int((Q17.status == 'NOT_CHECKABLE').sum()); out17 = int((Q17.n_outside_domain.fillna(0) > 0).sum()); f17 = n17 - p17 - nc17 + out17
+sc = o17['status_counts']
+assert (n17, p17, nc17) == (o17['rows'], sum(v for k, v in sc.items() if k.endswith(':PASS')), sum(v for k, v in sc.items() if k.endswith('NOT_CHECKABLE'))), 'per-column files differ from the stored summary'
+cost_ok = all(c_['status'] == 'PASS' for c_ in o17['cost_checks'])
+st17 = 'PASS' if (nc17 == 0 and f17 == 0) else ('FAIL' if f17 > 0 else 'PARTIAL')
+row('QA17', REL.loc['QA17'].unit, n17, p17, f17, st17, ev17,
+    f'Scope: {F(n17)} column cases (seed-level 561 + seed-aggregated 1,797); {F(p17)} are checked and pass, {nc17} are NOT_CHECKABLE; pass + fail = {F(p17 + f17)} of {F(n17)}, so the row is PARTIAL. '
+    'Method: reuse. Reads both tables and the unit dictionaries; the value-domain check (qa17_columns.csv): columns with a value outside the declared domain: ' + str(out17) + f'; the cost cross-checks (qa17_outcome.json): {sum(1 for c_ in o17["cost_checks"] if c_["status"] == "PASS")} of {len(o17["cost_checks"])} pass.')
+assert cost_ok
 # QA18
 ev, _ = copy_stored('QA18', 'QA18_detail.csv'); d18 = pd.read_csv(STORED / 'QA18_detail.csv'); nr = d18[~d18.is_reason_column.astype(bool)]
 tot18 = int(nr.n_null.sum()); ex_un = int(nr.n_null_without_reason_exact_key.sum()); wc_un = int(nr.n_null_without_reason_wildcard_aware.sum()); rc18 = int(d18[d18.is_reason_column.astype(bool)].n_null.sum())
@@ -264,7 +276,7 @@ put_df(inp[['input', 'file', 'sha256', 'n_rows']], 'qa21_inputs_sha256.csv', sha
 npass = int((TT.result == 'PASS').sum()); r = REL.loc['QA21']
 idx('qa21_conditions.csv', '', 'computed')
 row('QA21', 'điều kiện của kiểm (5 điều)', 5, npass, 5 - npass, 'PASS' if npass == 5 else 'FAIL', ('evidence/qa21_conditions.csv', sha(E / 'qa21_conditions.csv')),
-    'Five registered conditions with the dictionary of the run (ruling 21: eight behavioural prefix bases of CQ; ruling 67: per-phase coverage families as observed behaviour up to the cutoff). ' + ' | '.join(f'C{c}: {e}' for c, _, _, e in conds), C['run_date'], C['code_commit'])
+    'Scope: the five registered conditions on the 36 units and 1,836 runs; condition 2 is computed per enrollment row from the offering end date, not per event; condition 5 on the 12 S1 states with a multivariate imputer; dictionary of the run: ruling 21 (eight behavioural prefix bases of CQ) and ruling 67 (per-phase coverage families as observed behaviour up to the cutoff). ' + ' | '.join(f'C{c}: {e}' for c, _, _, e in conds) + '. The FAIL 4/5 recorded for this check in the table of the data set recorded before was condition 5 (imputer predictors containing label-proxy names), not the INFO overlaps on user_id and course_id.', C['run_date'], C['code_commit'])
 
 # =============================== QA23 ====================================================
 S = pd.read_csv(C['qa23'] + '/qa23_summary_by_phase.csv'); U = pd.read_csv(C['qa23'] + '/qa23_unlisted_columns.csv'); R = pd.read_csv(C['qa23'] + '/qa23_review_table_check.csv')
@@ -278,29 +290,30 @@ put_df(rv, 'inputs_at_or_above_threshold_review.csv', sha(C['review_table']), 'g
 put_file(C['qa23'] + '/qa23_summary_by_phase.csv', 'qa23_summary_by_phase.csv')
 ok23 = int(S.qa23_ok.sum())
 row('QA23', REL.loc['QA23'].unit, len(S), ok23, len(S) - ok23, 'PASS' if ok23 == len(S) else 'FAIL', ('evidence/qa23_summary_by_phase.csv', sha(E / 'qa23_summary_by_phase.csv')),
-    f"Dictionary of the run: ruling 21 (eight behavioural prefix bases of CQ), ruling 67 (per-phase coverage families), and the review table (sha256 {sha(C['review_table'])[:16]}… of the file received; the copy in the evidence has the neutral ground label; {len(R)} columns: " +
+    f"Scope: the 24 task x window x phase cells on all TRAIN rows, with the dictionary of the run: ruling 21 (eight behavioural prefix bases of CQ), ruling 67 (per-phase coverage families), and the review table (sha256 {sha(C['review_table'])[:16]}… of the file received; the copy in the evidence has the neutral ground label; {len(R)} columns: " +
     ', '.join(f'{int(n)} by {g}' for g, n in R.groupby('ground_of_the_review').size().items()) + f'). Columns at or above the threshold: {int(S.n_needs_review.sum())} column-cells; columns at or above the threshold that are not in the review table: {len(U)}; table columns not at or above the threshold in this audit: {int((~R.flagged_in_this_audit).sum())}. Thresholds and scope as registered.',
     C['run_date'], C['code_commit'], name='Kiểm toán liên hệ proxy nhãn')
 
 # =============================== QA07 and QA12: one per-file table =======================
 KEY = ['unit', 'window_id', 'pipeline_id', 'eval_split', 'phase_id']
 Q7C = ['qa07_n_nonfinite_prob', 'qa07_n_prob_out_of_0_1', 'qa07_n_sum_viol', 'qa07_n_bad_label', 'qa07_n_argmax_mismatch', 'qa07_n_pred_below_max']
-OLD = pd.read_csv(C['old_read']); OLD = OLD[OLD.group != 'mantis_v0'].copy(); OLD['unit'] = 'CQ_' + OLD.model + '_seed42'
-NEW = pd.concat([pd.read_csv(f) for f in C['qa07_new']], ignore_index=True); NEW['unit'] = 'CQ_' + NEW.model + '_seed42'
+RN = {'qa21p1_val_test_overlap': 'val_test_key_overlap'}   # earlier name of the column in the files read before
+OLD = pd.read_csv(C['old_read']).rename(columns=RN); OLD = OLD[OLD.group != 'mantis_v0'].copy(); OLD['unit'] = 'CQ_' + OLD.model + '_seed42'
+NEW = pd.concat([pd.read_csv(f).rename(columns=RN) for f in C['qa07_new']], ignore_index=True); NEW['unit'] = 'CQ_' + NEW.model + '_seed42'
 M1 = OLD.merge(NEW[KEY + ['sha256'] + Q7C + ['qa07_max_abs_sum_err', 'qa07_n_ties']].rename(columns={c: c + '_n' for c in Q7C + ['qa07_max_abs_sum_err', 'qa07_n_ties', 'sha256']}), on=KEY, how='left')
 assert M1.sha256_n.notna().all() and (M1.sha256 == M1.sha256_n).all(), 'the files read for QA07 are not the files read for QA12'
 for c in Q7C + ['qa07_max_abs_sum_err', 'qa07_n_ties']:
     M1[c] = M1[c + '_n']
 ca = [c for c in M1.columns if c.endswith('_sha256_available')][0]; ce = [c for c in M1.columns if c.startswith('sha256_equals_') and c != 'sha256_equals_earlier'][0]
 M1['earlier_sha256_available'] = M1[ca]; M1['sha256_equals_earlier'] = M1[ce]; A1 = M1
-U_ = pd.concat([pd.read_csv(f) for f in sorted(glob.glob(C['units_dir'] + '/*_qa_files.csv'))], ignore_index=True)
+U_ = pd.concat([pd.read_csv(f).rename(columns=RN) for f in sorted(glob.glob(C['units_dir'] + '/*_qa_files.csv'))], ignore_index=True)
 U_ = U_[~U_.unit.isin(['CQ_RNN_seed42', 'CQ_LSTM_seed42', 'CQ_GRU_seed42', 'CQ_BILSTM_seed42']) & ~((U_.unit == 'CQ_MANTIS_V2_seed42') & (U_.window_id == 'W2'))]
 EARL = pd.read_csv(C['earlier_files'])
 M2 = U_.merge(EARL[KEY + ['sha256']].rename(columns={'sha256': 'earlier_sha256'}), on=KEY, how='left')
 M2['earlier_sha256_available'] = M2.earlier_sha256.notna(); M2['sha256_equals_earlier'] = M2.sha256 == M2.earlier_sha256
 assert M2.duplicated(KEY).sum() == 0 and A1.duplicated(KEY).sum() == 0 and not (set(map(tuple, A1[KEY].values)) & set(map(tuple, M2[KEY].values)))
 KEEP = KEY + ['bytes', 'sha256', 'n_rows', 'qa07_n_nonfinite_prob', 'qa07_n_prob_out_of_0_1', 'qa07_max_abs_sum_err', 'qa07_n_sum_viol', 'qa07_n_bad_label', 'qa07_n_argmax_mismatch', 'qa07_n_pred_below_max', 'qa07_n_ties',
-              'qa12_split_col_ok', 'qa12_synthetic_like_columns', 'qa12_n_hash_null', 'qa12_n_hash_duplicate', 'qa12_pop_checked', 'qa12_n_not_in_population', 'qa12_pop_coverage', 'qa21p1_val_test_overlap', 'earlier_sha256_available', 'sha256_equals_earlier']
+              'qa12_split_col_ok', 'qa12_synthetic_like_columns', 'qa12_n_hash_null', 'qa12_n_hash_duplicate', 'qa12_pop_checked', 'qa12_n_not_in_population', 'qa12_pop_coverage', 'val_test_key_overlap', 'earlier_sha256_available', 'sha256_equals_earlier']
 ALL = pd.concat([A1.assign(file_set='per-run files')[KEEP + ['file_set']], M2.assign(file_set='per-unit files')[KEEP + ['file_set']]], ignore_index=True)
 ALL['qa07_file_ok'] = (ALL[Q7C] == 0).all(axis=1)
 ALL['qa12_file_ok'] = ((ALL.qa12_n_not_in_population == 0) & (ALL.qa12_n_hash_null == 0) & (ALL.qa12_n_hash_duplicate == 0) & (ALL.qa12_split_col_ok == True) & ALL.qa12_synthetic_like_columns.isna() & (ALL.qa12_pop_checked.astype(str) == 'True'))
@@ -309,12 +322,12 @@ ef_all = put_df(ALL, 'qa07_qa12_prediction_files.csv', '', 'one row per predicti
 n_all = len(ALL); ok07, ok12 = int(ALL.qa07_file_ok.sum()), int(ALL.qa12_file_ok.sum())
 n_runs_read = int(len(A1) // 8); n_other = len(M2)
 eqv = int(ALL.sha256_equals_earlier.sum()); hasv = int(ALL.earlier_sha256_available.sum())
-vt = ALL[ALL.qa21p1_val_test_overlap.notna()]
+vt = ALL[ALL.val_test_key_overlap.notna()]
 scope = (f'Scope: all {F(n_all)} prediction files of 1,836 runs (8 each), read from the stored files: {F(len(A1))} files of {n_runs_read} runs (file_set "per-run files") and {F(n_other)} files of the other {F(1836 - n_runs_read)} runs (file_set "per-unit files"). '
          f'Files with a sha256 in the per-file table of the earlier check: {F(hasv)}; equal: {F(eqv)}. Of the {F(len(A1))} files of the {n_runs_read} runs, {int(A1.sha256_equals_earlier.sum())} equal the earlier file (these runs hold files written by their own runs); of the other {F(n_other)} files, {F(M2.sha256_equals_earlier.sum())} equal and {F(n_other - int(M2.sha256_equals_earlier.sum()))} differ.')
 row('QA07', 'file dự đoán', n_all, ok07, n_all - ok07, 'PASS' if ok07 == n_all else 'FAIL', ef_all, scope + ' Method: per file: columns present, no NaN or inf, probabilities in [0, 1], |sum of probabilities - 1| within 1e-4, y_true and y_pred valid labels, y_pred equal to the argmax, no y_pred below the maximum probability (ties counted separately); all criteria are computed from the file for every one of the files.', C['run_date'], C['code_commit'])
 row('QA12', 'file dự đoán VALIDATION/TEST', n_all, ok12, n_all - ok12, 'PASS' if ok12 == n_all else 'FAIL', ef_all,
-    scope + f' Method: per file: eval_split equals the split of the file; no null or duplicate enrollment_id_hash; every hash is the salted hash of a real enrollment of the same window, split and phase (rows outside the population: {int(ALL.qa12_n_not_in_population.sum())}); no synthetic-like column name; VALIDATION and TEST keys of one run and phase disjoint ({int(vt.qa21p1_val_test_overlap.sum())} shared keys over {F(len(vt))} pairs).', C['run_date'], C['code_commit'])
+    scope + f' Method: per file: eval_split equals the split of the file; no null or duplicate enrollment_id_hash; every hash is the salted hash of a real enrollment of the same window, split and phase (rows outside the population: {int(ALL.qa12_n_not_in_population.sum())}); no synthetic-like column name; VALIDATION and TEST keys of one run and phase disjoint ({int(vt.val_test_key_overlap.sum())} shared keys over {F(len(vt))} pairs).', C['run_date'], C['code_commit'])
 
 # =============================== QA13 =====================================================
 # Two evidence sets: (A) the stored evidence of the check for the runs written by their own runs (204 recurrent runs of CQ seed 42 and 17 MantisV2 runs of CQ seed 42, window W2);
@@ -323,8 +336,13 @@ SRC13 = Path(C['qa13_release_file']); assert sha(SRC13) == REL.loc['QA13'].evide
 rec = pd.read_csv(SRC13); rec = rec[~rec.scope.astype(str).str.match(r'^(CQ|LO)_')].copy()   # the rows of the data-set runs; the other rows belong to control regimes
 rec['scope'] = 'stored_checkpoint'; rec['pass'] = rec.verdict_final == 'OK'
 mm = pd.read_csv(C['qa13_mantis']); mm['pass'] = mm.run_pass.astype(str) == 'True'
-put_df(rec.drop(columns=['pass']), 'qa13_recurrent_runs_detail.csv', sha(SRC13), f'{len(rec)} rows of the stored evidence file; scope label renamed')
-put_file(C['qa13_mantis'], 'qa13_mantis_runs_detail.csv')
+rd = rec.drop(columns=['pass']).copy()
+rd['n_members_seen_before_predictions'] = rd.members_seen_before_predictions.map(lambda x: 0 if pd.isna(x) else len(str(x).split(';')))
+rd = rd.drop(columns=['members_seen_before_predictions'])
+rd['reference_source'] = rd.reference_source.astype(str).str.replace(r'^.*\(run_manifest best_epoch\)$', 'run manifest best_epoch', regex=True)
+put_df(rd, 'qa13_recurrent_runs_detail.csv', sha(SRC13), f'{len(rec)} rows of the stored evidence file; scope label renamed; the list of archive member names replaced by its count; reference_source text neutral')
+md = mm.drop(columns=['pass']).copy(); md['backbone_pin_sha256'] = [hashlib.sha256(x.encode()).hexdigest() for x in md.backbone_pin]; md = md.drop(columns=['backbone_pin'])
+put_df(md, 'qa13_mantis_runs_detail.csv', sha(C['qa13_mantis']), 'stored evidence file of the 17 MantisV2 runs; the backbone pin text (model description, folder path, date) replaced by its sha256')
 CK = pd.read_csv(C['qa13_checkpoint_runs']); CK['unit'] = CK.task + '_' + CK.model_name + '_seed' + CK.seed.astype(str)
 CK['backbone_pin_sha256'] = [hashlib.sha256(x.encode()).hexdigest() if isinstance(x, str) else None for x in CK.backbone_pin]; CK = CK.drop(columns=['backbone_pin'])   # the pin text is replaced by its sha256
 mmk = CK.family == 'mantis_probe'
@@ -350,15 +368,25 @@ KIND = pd.concat([pd.DataFrame(dict(unit='CQ_' + rec.model_name + '_seed42', win
                   pd.DataFrame(dict(unit='CQ_MANTIS_V2_seed42', window_id='W2', pipeline_id=mm.pipeline, kind='mantis', checkpoint_sha256=mm.checkpoint_sha256, **{'pass': mm['pass']}))], ignore_index=True)
 ALL13 = pd.concat([KIND, CK.assign(kind=np.where(mmk, 'mantis', 'recurrent_or_patchtst'))[['unit', 'window_id', 'pipeline_id', 'kind', 'checkpoint_sha256', 'pass']]], ignore_index=True)
 assert ALL13.duplicated(['unit', 'window_id', 'pipeline_id']).sum() == 0
+REC = COV[['unit', 'window', 'pipeline', 'hash_value', 'hash_kind']].rename(columns={'window': 'window_id', 'pipeline': 'pipeline_id', 'hash_value': 'recorded_sha256', 'hash_kind': 'recorded_hash_kind'})
+ALL13 = ALL13.merge(REC, on=['unit', 'window_id', 'pipeline_id'], how='left'); assert ALL13.recorded_sha256.notna().all() and len(ALL13) == 1836
+ALL13['sha256_equals_recorded'] = ALL13.checkpoint_sha256 == ALL13.recorded_sha256
+ALL13['pass_basis'] = np.where(ALL13.kind == 'recurrent', 'stored verdict_final of the check (does not test the recorded hash)', np.where((ALL13.unit == 'CQ_MANTIS_V2_seed42') & ALL13.index.isin(range(len(KIND))), 'stored run_pass of the check (does not test the recorded hash)', 'checks on the checkpoint read here (including the recorded hash)'))
 put_df(ALL13, 'qa13_runs.csv', sha(SRC13), f'{len(KIND)} runs of the stored evidence ({len(rec)} recurrent runs of CQ seed 42 and {len(mm)} MantisV2 runs of CQ seed 42, window W2) and {len(CK)} runs read with qa13_checkpoints.py; one table with pass per run')
 n13 = len(ALL13); p13 = int(ALL13['pass'].sum()); fam = CK.family.value_counts(); mpr = CK[mmk]
 withp = int(mpr.saved_probabilities_argmax_equals_predictions.notna().sum()); okp = int(mpr.saved_probabilities_argmax_equals_predictions.astype(str).eq('True').sum()); nop = int(len(mpr) - withp)
 st13 = 'PASS' if (n13 == 1836 and p13 == n13) else ('FAIL' if n13 == 1836 else 'PARTIAL')
+eqr = int(ALL13.sha256_equals_recorded.sum()); dif = ALL13[~ALL13.sha256_equals_recorded]
+dif_rec = int((dif.kind == 'recurrent').sum()); dif_w2 = sorted(dif[(dif.kind == 'mantis')].pipeline_id.tolist(), key=lambda x: int(x[1:])); eq_w2 = sorted(ALL13[(ALL13.sha256_equals_recorded) & (ALL13.index < len(KIND)) & (ALL13.kind == 'mantis')].pipeline_id.tolist(), key=lambda x: int(x[1:]))
+w2_arg = int(mm.saved_probabilities_argmax_equals_predictions.astype(str).eq('True').sum())
+assert (dif.recorded_hash_kind == 'sha256_from_file_listing').all() and not (CK.checkpoint_sha256 != CK.recorded_sha256).any()
 row('QA13', 'lần chạy', n13, p13, n13 - p13, st13, ('evidence/qa13_runs.csv', sha(E / 'qa13_runs.csv')),
-    f'Scope: all {F(n13)} runs are checked on the stored checkpoints: {F(len(KIND))} runs from the stored evidence of the check ({len(rec)} recurrent runs of CQ seed 42, whose verdict is the stored verdict_final, and {len(mm)} MantisV2 runs of CQ seed 42, window W2) and {F(len(CK))} runs read with qa13_checkpoints.py ({F(fam.get("checkpoint", 0))} recurrent or PatchTST runs and {F(fam.get("mantis_probe", 0))} MantisV2 runs, {CK.unit.nunique()} units). '
-    f'Limits: a checkpoint does not prove that the predictions were produced from it; the statement "one checkpoint for all four phases" rests on the code of the runner, and it can be tested on the predictions only for MantisV2 runs with stored probabilities ({okp}/{withp} saved probabilities give the stored predictions by argmax; {nop} MantisV2 runs have no stored probability files, so that comparison is not part of their check). '
-    'The checkpoint sha256 is compared with the sha256 recorded by the earlier check (qa13_recorded_hashes_by_run.csv; the earlier per-run table of that check records only whether a hash field exists, not its value, so the checkpoints are not compared with hashes of the earlier release); the adapter digest is taken from the field of the cell record and is not recomputed from the adapter file. '
-    f'Method: per run: sha256 of the checkpoint equals the recorded value; the preprocessing embedded in the checkpoint equals the stored layout of the run and its sha256 equals the one in the manifest; best_epoch in the checkpoint equals the epoch chosen from the training history by the rule of the runner and the value recorded in the manifest (recurrent and PatchTST); for MantisV2 best_epoch equals the cell record, model revision, adapter digest and epoch counts equal the record and the manifest, and the spec digest, encoder digest and backbone pin are the same for all runs of a unit.')
+    f'Scope: all {F(n13)} runs are checked on the stored checkpoints: {F(len(KIND))} runs from the stored evidence of the check ({len(rec)} recurrent runs of CQ seed 42, whose pass is the stored verdict_final, and {len(mm)} MantisV2 runs of CQ seed 42, window W2, whose pass is the stored run_pass) and {F(len(CK))} runs read with qa13_checkpoints.py ({F(fam.get("checkpoint", 0))} recurrent or PatchTST runs and {F(fam.get("mantis_probe", 0))} MantisV2 runs, {CK.unit.nunique()} units). '
+    f'Recorded hash: the checkpoint sha256 equals the sha256 recorded by the earlier check for {F(eqr)} of the {F(n13)} runs (qa13_recorded_hashes_by_run.csv; columns recorded_sha256 and sha256_equals_recorded of qa13_runs.csv): all {F(len(CK))} runs read here and {len(eq_w2)} of the {len(mm)} MantisV2 W2 runs ({", ".join(eq_w2)}). It differs for {len(dif)} runs: the {dif_rec} recurrent runs of CQ seed 42 and {len(dif_w2)} MantisV2 W2 runs ({", ".join(dif_w2)}). '
+    f'For these {len(dif)} runs the recorded hash is the hash of the loose file of the earlier package of the same cell (hash kind sha256_from_file_listing, source recorded in the earlier per-run table), while the checkpoint checked here is the one stored with the run written afterwards for the data set; the two files were not compared. The pass of these {F(len(KIND))} runs comes from the stored verdict (verdict_final for the recurrent runs, run_pass for MantisV2), which does not test the recorded hash. '
+    f'Limits: a checkpoint does not prove that the predictions were produced from it; the statement "one checkpoint for all four phases" rests on the code of the runner, and it can be tested on the predictions only for MantisV2 runs with stored probabilities ({w2_arg}/{len(mm)} MantisV2 W2 runs and {okp}/{withp} other MantisV2 runs: saved probabilities give the stored predictions by argmax, {w2_arg + okp}/{len(mm) + withp} in all; {nop} MantisV2 runs have no stored probability files, so that comparison is not part of their check). '
+    'The adapter digest is taken from the field of the cell record and is not recomputed from the adapter file; the earlier per-run table of the check records only whether a hash field exists, not its value, so the checkpoints are not compared with hashes of the earlier release. '
+    'Method for the runs read here: sha256 of the checkpoint equals the recorded value; the preprocessing embedded in the checkpoint equals the stored layout of the run and its sha256 equals the one in the manifest; best_epoch in the checkpoint equals the epoch chosen from the training history by the rule of the runner and the value recorded in the manifest (recurrent and PatchTST); for MantisV2 best_epoch equals the cell record, model revision, adapter digest and epoch counts equal the record and the manifest, and the spec digest, encoder digest and backbone pin are the same for all runs of a unit.', C['run_date'], C['code_commit'])
 
 # =============================== QA17: breakdown of the cases that cannot be checked =============
 def all_null_columns(path):
@@ -380,9 +408,13 @@ nl = [('seed_level', c) for c in all_null_columns(SEED_LEVEL)] + [('seed_agg', c
 Q17B = pd.DataFrame([dict(table=t, column=c, category=category(c)) for t, c in nl])
 put_df(Q17B, 'qa17_not_checkable_columns.csv', '', 'computed from the two tables: columns that are entirely NULL, with the category of the column')
 rq = rows['QA17']; cat_n = Q17B.groupby('category').size().to_dict(); nd = Q17B.column.nunique()
-assert len(Q17B) == o17['rows'] - p17 - f17 == 76 and 'other' not in cat_n, cat_n
-rq[12] = rq[12].replace('(columns that are entirely NULL) are NOT_CHECKABLE;', f'are NOT_CHECKABLE (columns that are entirely NULL, recomputed from the tables, qa17_not_checkable_columns.csv: {len(Q17B)} cases in {nd} distinct columns: ' + ', '.join(f'{v} {k.split(" (")[0]}' for k, v in sorted(cat_n.items())) + '; the registered rule does not count an entirely NULL column as pass);')
+assert len(Q17B) == nc17 == 76 and 'other' not in cat_n, cat_n
+assert set(zip(Q17B.table, Q17B.column)) == set(zip(Q17[Q17.status == 'NOT_CHECKABLE'].table, Q17[Q17.status == 'NOT_CHECKABLE'].column_name)), 'the entirely NULL columns of the tables differ from the NOT_CHECKABLE columns of the stored per-column files'
+rq[12] = rq[12].replace('are NOT_CHECKABLE;', f'are NOT_CHECKABLE (columns that are entirely NULL, recomputed from the tables, qa17_not_checkable_columns.csv: {len(Q17B)} cases in {nd} distinct columns: ' + ', '.join(f'{v} {k.split(" (")[0]}' for k, v in sorted(cat_n.items())) + '; the registered rule does not count an entirely NULL column as pass);')
 rows['QA17'] = rq
+
+for c_ in ['QA01', 'QA05', 'QA09', 'QA11', 'QA14', 'QA15', 'QA17', 'QA18', 'QA20', 'QA22']:   # rows whose counts are read from the stored output must equal the row of the table recorded before
+    assert DIFF_OK[c_], (c_, 'counts differ from the table recorded before')
 
 # =============================== differences from the table recorded before =================
 REASON = {'QA03': 'the stored row counts the full grid (71 metrics x 73,440 rows); the package counts the evaluable cells (after, before and delta all non-NULL)',

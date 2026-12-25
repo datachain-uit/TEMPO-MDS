@@ -38,8 +38,8 @@ for f in sorted(Path(a.tables).glob('*_qa_files.csv')) + sorted(Path(a.tables).g
     for r in d.itertuples():
         if (unit, r.window_id) in skip_cells: continue
         split = r.eval_split.lower()
-        if '.tar' in r.source:
-            cand = by_base.get(r.source, []); kind = 'tar'
+        if re.search(r'\.(tar|tgz)(\.|$)', r.source):
+            cand = by_base.get(r.source, []); kind = 'archive'
         else:
             kind = 'loose'
             pat = re.compile(rf'(?:^|/){r.window_id}/{r.pipeline_id}/(?:.*/)?predictions/{split}_{r.phase_id}\.parquet$')
