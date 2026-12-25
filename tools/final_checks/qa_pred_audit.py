@@ -289,7 +289,7 @@ for tar_new, keys in sorted(tar_keys.items(), key=lambda x: -len(x[1])):
     while p.stdout.read(1 << 20):
         BYTES['archive_stream'] += 0
     p.wait()
-    log(f'{Path(tar_new).name}: {len(got) - n0}/{len(todo)} files in {time.time() - t1:.0f}s (cum. {BYTES["tar_stream"] / 1e6:.0f} MB)')
+    log(f'{Path(tar_new).name}: {len(got) - n0}/{len(todo)} files in {time.time() - t1:.0f}s (cum. {BYTES["archive_stream"] / 1e6:.0f} MB)')
 
 # ---------------------------------------------------------------- 2) loose files (copied to --tmp, checked, deleted)
 if loose_keys:
