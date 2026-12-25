@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
 """Assemble qa_outcomes.csv (24 rows, 13 columns) and its evidence folder.
-Every count of a row is computed here from an evidence file of the folder (no figure is typed in):
-  QA21, QA23   runs of qa21_keys_labels.py, qa21_conditions.py and qa23_final.py;
-  QA07, QA12   one per-file table of all prediction files: files read from the stored run archives by qa12_runs.py (--qa07-only gives the QA07 columns) and by qa_pred_audit.py;
-  QA13         per-run tables of the stored checkpoints (recurrent runs and MantisV2 runs) and the per-run coverage table of the other runs;
-  QA02, QA08, QA19, QA24  small summaries computed from the two tables of the data set and the column dictionary, next to the violation lists of the check;
-  other checks reuse the stored result of the check on the same input: the evidence file is copied with the transformations listed in evidence/EVIDENCE_INDEX.csv
-  (path prefixes, run identifiers and dates are removed); the sha256 of the stored file is verified against the recorded value first and kept in the index.
+Every count of every row (n_units_checked, n_pass, n_fail, status) is computed here from an evidence file of the folder:
+  QA21, QA23            runs of qa21_keys_labels.py, qa21_conditions.py and qa23_final.py;
+  QA07, QA12            one per-file table of all prediction files (qa12_runs.py with --qa07-only gives the QA07 columns of the files read from the run archives; qa_pred_audit.py the others);
+  QA13                  per-run tables of the stored checkpoints and the per-run coverage table of the other runs;
+  QA02, QA03, QA04, QA06, QA08, QA10, QA19, QA24   recomputed from the two tables of the data set and the column dictionary (summaries next to the stored violation lists);
+  QA01, QA05, QA09, QA11, QA14, QA15, QA17, QA18, QA20, QA22   the counts are read from the stored output of the check (copied with the transformations listed in EVIDENCE_INDEX.csv);
+                        the figures quoted in the notes of these rows are those recorded with the stored output and are not recomputed.
+The counts of a row are compared with the row of the table of the data set recorded before (REL); rows that differ are written to evidence/differences_from_release_table.csv with the reason.
 usage: python build_qa_outcomes.py --cfg CFG.json --out DIR"""
 import argparse, glob, hashlib, json, re, shutil
 from pathlib import Path
@@ -20,8 +21,11 @@ REL = pd.read_csv(C['previous_table']).set_index('check_id')
 RD = Path(C['release_dir'])
 SEED_LEVEL = RD / 'meta_dataset_seed_level.parquet'; SEED_AGG = RD / 'meta_dataset_seed_agg.parquet'
 SH_L, SH_A = sha(SEED_LEVEL), sha(SEED_AGG)
-TABLES = f'the two tables of the data set (sha256 {SH_L[:16]}…, {SH_A[:16]}…)'
-rows, INDEX = {}, []
+rows, INDEX, DIFF_OK = {}, [], {}
+STORED = Path(C['reuse_dir'])
+F = lambda n: f'{int(n):,}'
+
+
 def neutral_ground(x):   # neutral label of a ground named in the review table: 'review of <date>' -> 'author review'
     return 'author review' if re.match(r'^review of \d{4}-\d{2}-\d{2}$', str(x)) else x
 
@@ -30,238 +34,338 @@ def commit_of(x):
     m = re.match(r'\s*([0-9a-f]{7,40})\b', str(x)); return m.group(1) if m else ''
 
 
-def put_file(src, name, note='', source_sha=None):
-    """copy src to evidence/name; index it"""
-    shutil.copyfile(src, E / name); INDEX.append(dict(file=f'evidence/{name}', sha256=sha(E / name), source_sha256=source_sha or sha(src), transformation=note or 'none')); return f'evidence/{name}', sha(E / name)
-
-
-def put_df(df, name, source_sha, note):
-    df.to_csv(E / name, index=False); INDEX.append(dict(file=f'evidence/{name}', sha256=sha(E / name), source_sha256=source_sha, transformation=note)); return f'evidence/{name}', sha(E / name)
-
-
-def put_json(obj, name, source_sha, note):
-    (E / name).write_text(json.dumps(obj, indent=1), encoding='utf-8'); INDEX.append(dict(file=f'evidence/{name}', sha256=sha(E / name), source_sha256=source_sha, transformation=note)); return f'evidence/{name}', sha(E / name)
-
-
 def base(p):
     return re.split(r'[\\/]', str(p))[-1]
 
 
-# =============================== summaries computed from the two tables (QA02, QA08, QA19, QA24) =================================
+def idx(file, source_sha, transformation):
+    INDEX.append(dict(file=f'evidence/{file}', sha256=sha(E / file), source_sha256=source_sha, transformation=transformation))
+    return f'evidence/{file}', sha(E / file)
+
+
+def put_file(src, name, source_sha=None):
+    shutil.copyfile(src, E / name); return idx(name, source_sha or sha(src), 'none')
+
+
+def put_df(df, name, source_sha, note):
+    df.to_csv(E / name, index=False); return idx(name, source_sha, note)
+
+
+def put_json(obj, name, source_sha, note):
+    (E / name).write_text(json.dumps(obj, indent=1), encoding='utf-8'); return idx(name, source_sha, note)
+
+
+def stored(cid, fn):
+    src = STORED / fn; assert sha(src) == REL.loc[cid].evidence_sha256, (cid, 'stored evidence sha256 differs from the recorded value'); return src
+
+
+# =============================== tables of the data set =================================
 DIC = pd.read_csv(RD / 'meta_column_dictionary.csv')
 SCHEMA = pq.ParquetFile(SEED_LEVEL).schema.names
-EXT = ['s_eff_after', 's_eff_before', 's_eff_definition_version', 's_eff_train_source', 's_eff_observed_rate', 's_eff_availability_rate', 's_leak_probe_fit_once', 'probe_seed', 'probe_fit_rows', 'time_train_s_after',
-       'time_run_total_s_after', 'time_train_s_before', 'time_run_total_s_before', 'energy_gpu_run_kwh_after', 'energy_gpu_run_kwh_before', 'param_count_total', 'param_count_trainable', 'model_tier', 'variant_role']
-EXT = [c for c in EXT if c in SCHEMA]
-need8 = [f'{p}n_cells_{x}' for p in ('tr_', 'ev_', 'trpool_', 'evpool_') for x in ('total', 'unavailable', 'structural_absence', 'observed_eligible', 'observed_value', 'observed_missing', 'observed_zero')]
-T = pq.read_table(SEED_LEVEL, columns=sorted(set(need8 + EXT + ['run_id_after']))).to_pandas()
 N_ROWS = pq.ParquetFile(SEED_LEVEL).metadata.num_rows
+q3 = pd.read_csv(STORED / 'QA03_detail.csv'); q4 = pd.read_csv(STORED / 'QA04_detail.csv'); q2 = pd.read_csv(STORED / 'QA02_detail.csv')
+EXT = [c for c in ['s_eff_after', 's_eff_before', 's_eff_definition_version', 's_eff_train_source', 's_eff_observed_rate', 's_eff_availability_rate', 's_leak_probe_fit_once', 'probe_seed', 'probe_fit_rows', 'time_train_s_after',
+                   'time_run_total_s_after', 'time_train_s_before', 'time_run_total_s_before', 'energy_gpu_run_kwh_after', 'energy_gpu_run_kwh_before', 'param_count_total', 'param_count_trainable', 'model_tier', 'variant_role'] if c in SCHEMA]
+need8 = [f'{p}n_cells_{x}' for p in ('tr_', 'ev_', 'trpool_', 'evpool_') for x in ('total', 'unavailable', 'structural_absence', 'observed_eligible', 'observed_value', 'observed_missing', 'observed_zero')]
+m3 = list(q3.metric); m4 = list(q4.metric)
+use = set(need8 + EXT + ['run_id_after', 'task', 'model_name', 'seed', 'window_id', 'eval_split', 'pipeline_id', 'phase_id', 'subgroup_axis', 'confusion_matrix', 'per_class_support', 'c0_support', 'c1_support', 'c2_support', 'n_eval_samples'])
+use |= {f'{m}{s}' for m in m3 for s in ('_after', '_before', '_delta')} | {f'{m}{s}' for m in m4 for s in ('_delta', '_delta_imp', '_delta_bal')}
+T = pq.read_table(SEED_LEVEL, columns=sorted(c for c in use if c in SCHEMA)).to_pandas()
 
-# QA08: identities (the first four are the registered ones, the last four are the supplementary ones), rows with every term present
+# QA03 / QA04: evaluable cells (every term non-null) and violations
+r3_ = []
+for m in m3:
+    a_, b_, d_ = T[m + '_after'], T[m + '_before'], T[m + '_delta']; ok = a_.notna() & b_.notna() & d_.notna()
+    r3_.append(dict(metric=m, cells_evaluable=int(ok.sum()), cells_full_grid=N_ROWS, n_violations=int((ok & ((a_ - b_ - d_).abs() > 1e-12)).sum())))
+Q3 = pd.DataFrame(r3_)
+r4_ = []
+for m in m4:
+    d_, i_, b_ = T[m + '_delta'], T[m + '_delta_imp'], T[m + '_delta_bal']; ok = d_.notna() & i_.notna() & b_.notna()
+    r4_.append(dict(metric=m, cells_evaluable=int(ok.sum()), cells_full_grid=N_ROWS, n_violations=int((ok & ((d_ - i_ - b_).abs() > 1e-12)).sum())))
+Q4 = pd.DataFrame(r4_)
+# QA08
 ident = []
 for p in ('tr_', 'ev_', 'trpool_', 'evpool_'):
     cols = [f'{p}n_cells_observed_eligible', f'{p}n_cells_observed_value', f'{p}n_cells_observed_missing']
-    ok = T[cols].notna().all(axis=1); viol = int((ok & (T[cols[0]] != T[cols[1]] + T[cols[2]])).sum())
-    ident.append(dict(identity=f'{p}n_cells_observed_eligible = {p}n_cells_observed_value + {p}n_cells_observed_missing', rows_evaluated=int(ok.sum()), n_violations=viol, rows_with_a_null_term=int((~ok).sum())))
+    ok = T[cols].notna().all(axis=1)
+    ident.append(dict(identity=f'{p}n_cells_observed_eligible = {p}n_cells_observed_value + {p}n_cells_observed_missing', rows_evaluated=int(ok.sum()), n_violations=int((ok & (T[cols[0]] != T[cols[1]] + T[cols[2]])).sum()), rows_with_a_null_term=int((~ok).sum())))
 for p in ('tr_', 'ev_'):
     cols = [f'{p}n_cells_total', f'{p}n_cells_unavailable', f'{p}n_cells_structural_absence', f'{p}n_cells_observed_eligible']
-    ok = T[cols].notna().all(axis=1); viol = int((ok & (T[cols[0]] != T[cols[1]] + T[cols[2]] + T[cols[3]])).sum())
-    ident.append(dict(identity=f'{p}n_cells_total = unavailable + structural_absence + observed_eligible', rows_evaluated=int(ok.sum()), n_violations=viol, rows_with_a_null_term=int((~ok).sum())))
+    ok = T[cols].notna().all(axis=1)
+    ident.append(dict(identity=f'{p}n_cells_total = unavailable + structural_absence + observed_eligible', rows_evaluated=int(ok.sum()), n_violations=int((ok & (T[cols[0]] != T[cols[1]] + T[cols[2]] + T[cols[3]])).sum()), rows_with_a_null_term=int((~ok).sum())))
     cols = [f'{p}n_cells_observed_value', f'{p}n_cells_observed_zero']
-    ok = T[cols].notna().all(axis=1); viol = int((ok & (T[cols[0]] < T[cols[1]])).sum())
-    ident.append(dict(identity=f'{p}n_cells_observed_value >= {p}n_cells_observed_zero', rows_evaluated=int(ok.sum()), n_violations=viol, rows_with_a_null_term=int((~ok).sum())))
+    ok = T[cols].notna().all(axis=1)
+    ident.append(dict(identity=f'{p}n_cells_observed_value >= {p}n_cells_observed_zero', rows_evaluated=int(ok.sum()), n_violations=int((ok & (T[cols[0]] < T[cols[1]])).sum()), rows_with_a_null_term=int((~ok).sum())))
 Q8 = pd.DataFrame(ident); Q8['table_rows'] = N_ROWS
-q8_det = pd.read_csv(Path(C['reuse_dir']) / 'QA08_detail.csv')
-Q8_note_stored = int(q8_det.n_violations.sum())
-# QA19: roles of the columns
+# QA06
+cm_null = T.confusion_matrix.isna(); pcs = T.per_class_support.dropna()
+pcs_sum = pcs.map(lambda s: float(np.sum(json.loads(s)))); pcs_bad = int((pcs_sum != T.loc[pcs.index, 'n_eval_samples']).sum())
+nul = T[cm_null].groupby(['task', 'model_name', 'seed', 'subgroup_axis']).size().reset_index(name='rows')
+q6d = pd.read_csv(STORED / 'QA06_detail.csv').set_index('item').value
+Q6 = pd.DataFrame([dict(item='rows of the seed-level table', value=N_ROWS), dict(item='rows with a confusion_matrix', value=int((~cm_null).sum())), dict(item='rows with c0/c1/c2 support', value=int(T.c0_support.notna().sum())),
+                   dict(item='rows with per_class_support', value=len(pcs)), dict(item='rows with per_class_support whose sum differs from n_eval_samples', value=pcs_bad),
+                   dict(item='rows failing a test (stored list)', value=int(q6d['rows_failing_any_test']))] +
+                  [dict(item=f'rows without confusion_matrix: {r.task} {r.model_name} seed {r.seed} {r.subgroup_axis}', value=int(r.rows)) for r in nul.itertuples()])
+# QA10: ALL/ALL groups, support equal across the four phases
+al = T[T.subgroup_axis == 'ALL']; g = al.groupby(['task', 'window_id', 'eval_split', 'model_name', 'seed', 'pipeline_id'])
+gs = g[['c0_support', 'c1_support', 'c2_support']].nunique().max(axis=1); gn = g.phase_id.nunique()
+units_in = al.groupby(['task', 'model_name', 'seed']).ngroups
+Q10 = pd.DataFrame([dict(item='ALL/ALL groups (task, window, split, model, seed, pipeline)', value=int(len(gs))), dict(item='units with groups', value=int(units_in)),
+                    dict(item='groups with four phases', value=int((gn == 4).sum())), dict(item='groups whose support differs across the phases', value=int((gs > 1).sum()))])
+# QA19 / QA24 / QA02
 roles = DIC.role.value_counts().to_dict()
 Q19 = pd.DataFrame([dict(item='columns of the seed-level table', value=len(SCHEMA)), dict(item='rows of the column dictionary', value=len(DIC)), dict(item='columns present in the table and the dictionary', value=len(set(SCHEMA) & set(DIC.column_name))),
                     dict(item='columns without a role', value=int(DIC.role.isna().sum() + (DIC.role.astype(str).str.strip() == '').sum())), dict(item='columns with role UNASSIGNED', value=int((DIC.role == 'UNASSIGNED').sum()))] +
                    [dict(item=f'columns with role {k}', value=int(v)) for k, v in sorted(roles.items())])
-# QA24: run-level columns constant within a run
-g = T.groupby('run_id_after')[EXT].nunique(dropna=False)
-Q24 = pd.DataFrame([dict(column=c, n_runs=int(len(g)), n_runs_with_more_than_one_value=int((g[c] > 1).sum())) for c in EXT])
-# QA02: denominators
-q2 = pd.read_csv(Path(C['reuse_dir']) / 'QA02_detail.csv')
-Q2 = pd.DataFrame([dict(item='rows of the seed-level table', value=N_ROWS), dict(item='tests', value=len(q2)), dict(item='sum of the violations over the tests', value=int(q2.n_violations.sum())),
-                   dict(item='tests with at least one violation', value=int((q2.n_violations > 0).sum()))])
+gr = T.groupby('run_id_after')[EXT].nunique(dropna=False)
+Q24 = pd.DataFrame([dict(column=c, n_runs=int(len(gr)), n_runs_with_more_than_one_value=int((gr[c] > 1).sum())) for c in EXT])
+Q2 = pd.DataFrame([dict(item='rows of the seed-level table', value=N_ROWS), dict(item='tests', value=len(q2)), dict(item='sum of the violations over the tests', value=int(q2.n_violations.sum())), dict(item='tests with at least one violation', value=int((q2.n_violations > 0).sum()))])
+del T
 
-# =============================== reused checks =====================================
+# =============================== stored outputs of the other checks =====================
 def neutral_json(name, obj):
     if name == 'QA14_sanity.json':
         ren = {'new_run_rows': 'run_rows', 'rows_matched_with_05_12': 'rows_matched_with_earlier_run', 'violations_new_run': 'violations_run', 'violations_05_12': 'violations_earlier_run'}
-        obj = {ren.get(k, k): v for k, v in obj.items() if k not in ('new_run_id', 'old_run_id', 'new_spark_version')}
-        return obj, 'keys renamed (new_run_rows, rows_matched_with_*, violations_*); run identifiers and library version removed'
+        return {ren.get(k, k): v for k, v in obj.items() if k not in ('new_run_id', 'old_run_id', 'new_spark_version')}, 'keys renamed (run_rows, rows_matched_with_earlier_run, violations_*); run identifiers and library version removed'
     if name == 'qa22_summary.json':
         obj['tasks'] = {re.sub(r'registry_\d+', 'window_registry', k).replace('earlier_evidence', 'split_evidence_registry'): v for k, v in obj['tasks'].items()}
         return obj, 'task keys renamed (registry source names without dates)'
     if name == 'qa17_outcome.json':
         def walk(o):
-            if isinstance(o, dict):
-                return {(base(k) if re.search(r'[\\/]', str(k)) else k): walk(v) for k, v in o.items()}
-            if isinstance(o, list):
-                return [walk(x) for x in o]
+            if isinstance(o, dict): return {(base(k) if re.search(r'[\\/]', str(k)) else k): walk(v) for k, v in o.items()}
+            if isinstance(o, list): return [walk(x) for x in o]
             return base(o) if isinstance(o, str) and re.search(r'[\\/].*\.(csv|parquet|json)$', o) else o
         return walk(obj), 'keys and values that are file paths reduced to the file name'
     return obj, 'none'
 
 
-REUSE = {'QA01': 'QA01_detail.csv', 'QA03': 'QA03_detail.csv', 'QA04': 'QA04_detail.csv', 'QA05': 'QA05_QA15_unit_summary_aggregation.csv', 'QA06': 'QA06_detail.csv',
-         'QA09': 'QA09_detail.csv', 'QA10': 'QA10_detail.csv', 'QA11': 'QA11_tensor_check.json', 'QA14': 'QA14_sanity.json', 'QA15': 'QA05_QA15_unit_summary_aggregation.csv',
-         'QA17': 'qa17_outcome.json', 'QA18': 'QA18_detail.csv', 'QA20': 'QA20_detail.csv', 'QA22': 'qa22_summary.json'}
-NOTES = {
-    'QA01': 'Method: reuse. Reads the two tables: planned cells = (task, model, seed) of the 36 units (1,836 runs) x windows W1-W3 x pipelines V0-V16 x phases P1-P4 x {VALIDATION, TEST} x 5 subgroups = 73,440; matched key by key with the seed-level table (73,440 rows, each key once), the manifest and the seed-aggregated table (24,480 rows). The number of runs comes from the unit summaries, independent of the tables.',
-    'QA03': 'Method: reuse. Reads the seed-level table: after/before/delta identity of 71 metrics with tolerance 1e-12, with V0 delta = 0. n_units_checked counts row x metric cells; NULL cells are not evaluated.',
-    'QA04': 'Method: reuse. Reads the seed-level table: delta = delta_imp + delta_bal for the 15 metrics that have both parts, tolerance 1e-12; counts row x metric cells.',
-    'QA05': 'Method: reuse. Reads the facts of the 36 units and the sample-level predictions: the ALL row recomputed from the predictions is compared with the facts table, column by column, threshold 1e-6. 32 units PASS and 4 units (LO, seed 42, recurrent models) PASS_WITH_REPORTED_DIFFS: their differences above 1e-6 are only in the report-only columns (log_loss, pr_auc_macro, top_label_ece_15, multiclass_nll, cross_entropy, multiclass_brier; the facts of these units use a probability clip of 1e-7 and an older average precision); every other column <= 1e-12. Both statuses count as pass. Scope: ALL rows of the units; subgroup rows use the same function on the same predictions and have no independent facts table. The evidence file is shared with QA15; its path columns hold unit names only.',
-    'QA06': 'Method: reuse. Reads the seed-level table: sum of confusion_matrix = n_eval_samples; sums of c*_support and per_class_support = n_eval_samples; row sums = support; column sums = predicted_count; SEEN + UNSEEN = ALL on the matrices (26,112 cells) and on n_eval_samples (29,376 cells). Scope limit: the ALL rows of the 4 recurrent CQ seed-42 units have no matrix or support in the facts, so 3,264 partition cells could not be checked. 12,920 confusion_matrix cells are stored as numpy repr strings and were parsed with a regular expression. No sample-level predictions are read.',
-    'QA09': 'Method: reuse. Reads the seed-level table: ev_unavailable_rate (= ev_n_cells_unavailable / ev_n_cells_total) is non-increasing P1 >= P2 >= P3 >= P4 in every group (task, regime, window, split, subgroup, model, seed, pipeline), tolerance 1e-12; 18,360 groups.',
-    'QA10': 'Method: reuse. Reads the seed-level table: c0/c1/c2_support of the evaluation set is equal across P1-P4 in every ALL/ALL group (task, window, split, model, seed, pipeline); 3,672 groups. Scope limit: the 4 recurrent CQ seed-42 units have no support in the table (0 groups). SEEN/UNSEEN subgroup supports change with the phase by design (the seen flag is computed at the cutoff of each phase) and are not counted as violations.',
-    'QA11': 'Method: reuse. Reads the input tensors of the five pipelines without balancing (V0, V1, V5, V9, V13), windows W1-W3, test view, phases P1-P3, all rows, 90 views: 1,954,854,120 cells of unavailable phases (LO 872,252,040; CQ 1,082,602,080): 0 cells different from the column constant, 0 non-zero masks, 0 non-zero phase flags. Scope limit: the 12 pipelines with balancing are not checked directly (they reuse the evaluation files of the parent imputer, inferred from the manifests); only the test view is read.',
-    'QA14': 'Method: reuse. Reads the shared feature tables of the hybrid scenario and the two views: six input checks (prefix nesting, label identity, split identity, future perturbation, cutoff equality, cardinality): 42 rows, 0 violations, 100% of the sample. Scope: the 204 runs of CQ seed 42 (recurrent models) are bound to these inputs by manifest identifiers (data release id, input manifest sha256, split, phase, dictionary, label, layout sha256: 0 runs with a different field); the checks do not use checkpoints, predictions or GPU and are not repeated per run file. Static layout of 11 columns and the control-regime inputs are not checked.',
-    'QA15': 'Method: reuse. Reads the summaries of the 36 units: qa15_violations = 0 (seen_offering != 0 on the evaluation rows, computed from predictions and seen flags), hash_unmatched = 0, no missing salt or file; 36/36 subgroup component tables equal the sha256 recorded in the manifest. The table has no seen_offering column, so the check is at unit level. The evidence file is shared with QA05.',
-    'QA17': 'Method: reuse. Reads both tables and the unit dictionaries: 2,358 column cases (seed-level 561 + seed-aggregated 1,797); 2,282 pass (529 + 1,753), 0 fail, 76 NOT_CHECKABLE (32 + 44 columns that are entirely NULL); pass + fail = 2,282 of 2,358, so the row is PARTIAL. Cost cross-checks pass; the value-domain check finds 0 columns outside the domain.',
-    'QA18': 'Method: reuse. Reads the seed-level table: every NULL cell (excluding the *_reason columns) must have a key in the null_reason_map of its row (wildcard keys such as val_* or *_prev supported with fnmatch): 0 NULL cells without a reason. Exact-key matching only: 2,496,960 cells; counting the *_reason columns: 2,362,932 cells.',
-    'QA20': 'Method: reuse. Reads both tables: meta_obs_id is unique in the seed-level table (73,440 rows, 0 duplicates, 0 null keys) and meta_obs_id_agg in the seed-aggregated table (24,480 rows, 0 duplicates, 0 null keys); the counts of the row are the sum of both tables.',
-    'QA22': 'Method: reuse. Reads the window-level split registries of CQ and LO: the end-time order of the splits (tau_w <= min_evaluation_end) evaluated two ways (stored flag; recomputed from the dates): 6/6 task x window pass. Limit: window-level registry, not the offering-level source table; the registry does not record a byte hash of the raw source.'}
-LAYER = {c: REL.loc[c].layer for c in REL.index}
-for cid, fn in REUSE.items():
-    r = REL.loc[cid]; src = Path(C['reuse_dir']) / fn
-    assert sha(src) == r.evidence_sha256, (cid, 'stored evidence sha256 differs from the recorded value')
-    src_sha = sha(src); out_name = fn
+def copy_stored(cid, fn):
+    src = stored(cid, fn); s0 = sha(src)
     if fn.endswith('.json'):
-        obj, tn = neutral_json(fn, json.load(open(src, encoding='utf-8'))); ef, es = put_json(obj, fn, src_sha, tn)
-    elif fn.startswith('QA05_QA15'):
-        d = pd.read_csv(src); d['summary_json'] = d.unit + '/summary.json'
-        ef, es = put_df(d, fn, src_sha, 'column summary_json reduced to <unit>/summary.json')
-    else:
-        ef, es = put_file(src, fn, source_sha=src_sha)
-    rows[cid] = [cid, r['name'], r.layer, r.unit, int(r.n_units_checked), int(r.n_pass), int(r.n_fail), r.status, ef, es, r.run_date, commit_of(r.code_commit), NOTES[cid]]
-
-# QA02, QA08, QA19, QA24: stored detail (violation list) + summary computed from the tables
-def with_summary(cid, detail_name, summary_df, summary_name, n, npass, nfail, status, unit, note):
-    r = REL.loc[cid]; src = Path(C['reuse_dir']) / detail_name; assert sha(src) == r.evidence_sha256, cid
-    put_file(src, detail_name); ef, es = put_df(summary_df, summary_name, sha(src), 'computed from the tables of the data set (summary of the denominators)')
-    rows[cid] = [cid, r['name'], r.layer, unit, n, npass, nfail, status, ef, es, r.run_date, commit_of(r.code_commit), note]
+        obj, tn = neutral_json(fn, json.load(open(src, encoding='utf-8'))); return put_json(obj, fn, s0, tn), obj
+    return put_file(src, fn, s0), None
 
 
-n_viol_rows = 0   # a row violating at least one test counts once; the violation list is empty
-with_summary('QA02', 'QA02_detail.csv', Q2, 'qa02_summary.csv', N_ROWS, N_ROWS - int(Q2.iloc[2].value), int(Q2.iloc[2].value), 'PASS' if Q2.iloc[2].value == 0 else 'FAIL', 'rows',
-             f'Method: reuse of the check, summary computed from the table. Reads the seed-level table: each row is paired with the V0 row of the same key (task, model, seed, window, phase, split, subgroup): run_id_before equals the run_id_after of V0; 71 metric groups before = V0 after (tolerance 1e-12, NULL pattern equal); 23 hyper-parameter, split-version, label and seen columns equal to the before row; run_id_imp_only matches the imputer-only row. {len(q2)} tests on {N_ROWS:,} rows; violations: {int(Q2.iloc[2].value)}. QA02_detail.csv lists the violations per test; qa02_summary.csv gives the denominators.')
-q8_rows = int(Q8.rows_evaluated.sum()); q8_viol = int(Q8.n_violations.sum())
-with_summary('QA08', 'QA08_detail.csv', Q8, 'qa08_summary.csv', q8_rows, q8_rows - q8_viol, q8_viol, 'PASS' if q8_viol == 0 else 'FAIL', 'rows x identities with every term present',
-             'Method: reuse of the check, summary recomputed from the seed-level table. Eight identities: (tr_, ev_, trpool_, evpool_) observed_eligible = observed_value + observed_missing; for tr_ and ev_: total = unavailable + structural_absence + observed_eligible and observed_value >= observed_zero. Rows evaluated per identity (rows with a NULL term are not evaluated): ' +
-             '; '.join(f'{int(x.rows_evaluated):,}' for x in Q8.itertuples()) + f' (sum {q8_rows:,}); violations {q8_viol} (stored list: {Q8_note_stored}). The identities that need n_cells_eligible or observed_nonzero cannot be checked because the table has no such columns.')
-nr = int(Q19.loc[Q19.item == 'columns without a role', 'value'].iloc[0]); nc = len(DIC)
-with_summary('QA19', 'QA19_detail.csv', Q19, 'qa19_summary.csv', len(SCHEMA), len(SCHEMA) - nr, nr, 'PASS' if nr == 0 and set(SCHEMA) == set(DIC.column_name) else 'FAIL', 'columns',
-             f'Method: reuse of the check, summary computed from the table and the dictionary. Reads the seed-level table schema and the column dictionary: {len(SCHEMA)} columns in the table, {nc} in the dictionary, the two sets are {"equal" if set(SCHEMA) == set(DIC.column_name) else "different"}; every column has a role (roles: ' + ', '.join(f'{k} {v}' for k, v in sorted(roles.items())) + '); none has the role UNASSIGNED. QA19_detail.csv lists the columns without a role (empty).')
-nviol24 = int(Q24.n_runs_with_more_than_one_value.sum()); n24 = int(Q24.n_runs.iloc[0]) * len(Q24)
-with_summary('QA24', 'QA24_detail.csv', Q24, 'qa24_summary.csv', n24, n24 - nviol24, nviol24, 'PASS' if nviol24 == 0 else 'FAIL', 'run x run-level column pairs',
-             f'Method: reuse of the check, summary recomputed from the table. Reads the seed-level table: {len(Q24)} run-level columns (s_eff*, probe, time, energy, parameter counts, model tier, variant role) have one value within each of the {int(Q24.n_runs.iloc[0]):,} runs (run_id_after) over all phases, splits and subgroups: runs with more than one value: {nviol24}. s_leak_probe_n_eval is not included because it differs between VALIDATION and TEST (split level). QA24_detail.csv lists the violations (empty).')
+def row(cid, unit, n, npass, nfail, status, ev, note, run_date=None, commit=None, name=None):
+    r = REL.loc[cid]
+    rows[cid] = [cid, name or r['name'], r.layer, unit, int(n), int(npass), int(nfail), status, ev[0], ev[1], run_date if run_date is not None else r.run_date, commit if commit is not None else commit_of(r.code_commit), note]
+    same = (int(r.n_units_checked), int(r.n_pass), int(r.n_fail), r.status) == (int(n), int(npass), int(nfail), status)
+    DIFF_OK[cid] = same
+
+
+def status_of(nfail): return 'PASS' if nfail == 0 else 'FAIL'
+
+
+# QA01
+ev, _ = copy_stored('QA01', 'QA01_detail.csv'); v = pd.read_csv(STORED / 'QA01_detail.csv').set_index('item').value
+n = int(v['planned_cells_from_unit_packages']); nf = int(v['cells_missing_in_release'] + v['cells_not_planned'] + v['cells_duplicated'])
+row('QA01', REL.loc['QA01'].unit, n, n - nf, nf, status_of(nf), ev, 'Method: reuse. Reads the two tables: planned cells = (task, model, seed) of the 36 units (1,836 runs) x windows W1-W3 x pipelines V0-V16 x phases P1-P4 x {VALIDATION, TEST} x 5 subgroups = 73,440; matched key by key with the seed-level table (73,440 rows, each key once), the manifest and the seed-aggregated table (24,480 rows). The number of runs comes from the unit summaries, independent of the tables.')
+# QA02
+put_file(stored('QA02', 'QA02_detail.csv'), 'QA02_detail.csv'); ev = put_df(Q2, 'qa02_summary.csv', sha(STORED / 'QA02_detail.csv'), 'computed from the table (denominators)')
+nv = int(Q2.iloc[2].value)
+row('QA02', 'rows', N_ROWS, N_ROWS - nv, nv, status_of(nv), ev, f'Method: reuse of the check, summary computed from the table. Reads the seed-level table: each row is paired with the V0 row of the same key (task, model, seed, window, phase, split, subgroup): run_id_before equals the run_id_after of V0; 71 metric groups before = V0 after (tolerance 1e-12, NULL pattern equal); 23 hyper-parameter, split-version, label and seen columns equal to the before row; run_id_imp_only matches the imputer-only row. {len(q2)} tests on {F(N_ROWS)} rows; violations: {nv}. QA02_detail.csv lists the violations per test; qa02_summary.csv gives the denominators.', C['run_date'], C['code_commit'])
+# QA03 / QA04
+put_file(stored('QA03', 'QA03_detail.csv'), 'QA03_detail.csv'); ev = put_df(Q3, 'qa03_summary.csv', sha(STORED / 'QA03_detail.csv'), 'computed from the table (evaluable cells per metric)')
+n3 = int(Q3.cells_evaluable.sum()); v3 = int(Q3.n_violations.sum())
+row('QA03', 'cells (row x metric) with after, before and delta present', n3, n3 - v3, v3, status_of(v3), ev, f'Method: reuse of the check, denominators recomputed from the table. Reads the seed-level table: after - before = delta for 71 metrics, tolerance 1e-12, V0 delta = 0. Evaluable cells (after, before and delta all non-NULL): {F(n3)} of the full grid {F(Q3.cells_full_grid.sum())} (71 x {F(N_ROWS)}); NULL cells are not evaluated; violations {v3} (stored list: {int(q3.n_violations.sum())}). The release row counts the full grid.', C['run_date'], C['code_commit'])
+put_file(stored('QA04', 'QA04_detail.csv'), 'QA04_detail.csv'); ev = put_df(Q4, 'qa04_summary.csv', sha(STORED / 'QA04_detail.csv'), 'computed from the table (evaluable cells per metric)')
+n4 = int(Q4.cells_evaluable.sum()); v4 = int(Q4.n_violations.sum())
+row('QA04', 'cells (row x metric) with delta, delta_imp and delta_bal present', n4, n4 - v4, v4, status_of(v4), ev, f'Method: reuse of the check, denominators recomputed from the table. Reads the seed-level table: delta = delta_imp + delta_bal for the 15 metrics that have both parts, tolerance 1e-12. Evaluable cells (delta, delta_imp and delta_bal all non-NULL): {F(n4)} of the full grid {F(Q4.cells_full_grid.sum())} (15 x {F(N_ROWS)}); violations {v4} (stored list: {int(q4.n_violations.sum())}). The release row counts the full grid.', C['run_date'], C['code_commit'])
+# QA05 / QA15
+ev, _ = copy_stored('QA05', 'QA05_QA15_unit_summary_aggregation.csv')
+d5 = pd.read_csv(STORED / 'QA05_QA15_unit_summary_aggregation.csv'); d5['summary_json'] = d5.unit + '/summary.json'
+ev5 = put_df(d5, 'QA05_QA15_unit_summary_aggregation.csv', sha(STORED / 'QA05_QA15_unit_summary_aggregation.csv'), 'column summary_json reduced to <unit>/summary.json')
+okS = d5.unit_status.isin(['PASS', 'PASS_WITH_REPORTED_DIFFS']); pw = d5[d5.unit_status == 'PASS_WITH_REPORTED_DIFFS']
+row('QA05', REL.loc['QA05'].unit, len(d5), int(okS.sum()), int((~okS).sum()), status_of(int((~okS).sum())), ev5,
+    f'Method: reuse. Reads the facts of the 36 units and the sample-level predictions: the ALL row recomputed from the predictions is compared with the facts table, column by column, threshold 1e-6. In the evidence file {int((d5.unit_status == "PASS").sum())} units have unit_status PASS and {len(pw)} units ({", ".join(pw.unit)}) PASS_WITH_REPORTED_DIFFS; for these four the file shows {int(pw.n_columns_compared.iloc[0])} columns compared (the other units {int(d5[d5.unit_status == "PASS"].n_columns_compared.iloc[0])}), a largest difference of {pw.max_diff_all_columns.max():.2g}, no column above 1e-6 and the flag over_1e-6_only_report_only_columns = True. Both statuses count as pass. Scope: the ALL rows of the 36 units; subgroup rows use the same function on the same predictions and have no independent facts table. The evidence file is shared with QA15; its path column holds unit names only.')
+nf15 = int(((d5.qa15_violations > 0) | (d5.hash_unmatched > 0) | (d5.no_salt_match_n > 0) | (d5.files_missing_n > 0) | (~d5.components_sha_in_release_manifest.astype(bool))).sum())
+row('QA15', REL.loc['QA15'].unit, len(d5), len(d5) - nf15, nf15, status_of(nf15), ev5,
+    f'Method: reuse. Reads the summaries of the 36 units ({int(d5.runs.sum()):,} runs): qa15_violations = {int(d5.qa15_violations.sum())} (seen_offering != 0 on the evaluation rows, computed from predictions and seen flags), hash_unmatched = {int(d5.hash_unmatched.sum())}, no missing salt ({int(d5.no_salt_match_n.sum())}) or file ({int(d5.files_missing_n.sum())}); {int(d5.components_sha_in_release_manifest.astype(bool).sum())}/36 subgroup component tables equal the sha256 recorded in the manifest. The table has no seen_offering column, so the check is at unit level. The evidence file is shared with QA05.')
+# QA06
+put_file(stored('QA06', 'QA06_detail.csv'), 'QA06_detail.csv'); ev = put_df(Q6, 'qa06_summary.csv', sha(STORED / 'QA06_detail.csv'), 'computed from the table (denominators)')
+nf6 = int(q6d['rows_failing_any_test']); n6 = int(q6d['rows_total'])
+nullrows = ', '.join(f'{r.model_name} {int(r.rows):,}' for r in nul.itertuples())
+row('QA06', REL.loc['QA06'].unit, n6, n6 - nf6, nf6, status_of(nf6), ev,
+    f'Scope: all {F(n6)} rows have at least one quantity to check; the ALL rows of the LO seed-42 recurrent units ({nullrows}; {F(int(cm_null.sum()))} rows) have no confusion_matrix, so for them only n_eval_samples is checked through the SEEN/UNSEEN split (3,264 matrix partition cells cannot be checked); {F(len(pcs))} rows have per_class_support (the stored list records 0 such rows, so the per-class-support sum test was not evaluated there; recomputed from the table: {pcs_bad} rows whose sum differs from n_eval_samples). '
+    'Method: reuse. Reads the seed-level table: sum of confusion_matrix = n_eval_samples; sums of c*_support = n_eval_samples; row sums = support; column sums = predicted_count; SEEN + UNSEEN = ALL on the matrices and on n_eval_samples. 12,920 confusion_matrix cells are stored as numpy repr strings and were parsed with a regular expression. No sample-level predictions are read.')
+# QA08
+put_file(stored('QA08', 'QA08_detail.csv'), 'QA08_detail.csv'); ev = put_df(Q8, 'qa08_summary.csv', sha(STORED / 'QA08_detail.csv'), 'computed from the table (rows evaluated per identity)')
+q8n = int(Q8.rows_evaluated.sum()); q8v = int(Q8.n_violations.sum())
+row('QA08', 'rows x identities with every term present', q8n, q8n - q8v, q8v, status_of(q8v), ev,
+    'Scope: eight identities, of which only the first four are the registered ones; the identities that need n_cells_eligible or observed_nonzero cannot be checked because the table has no such columns. Rows with a NULL term are not evaluated. Rows evaluated per identity: ' + '; '.join(F(x) for x in Q8.rows_evaluated) +
+    f' (sum {F(q8n)}); violations {q8v} (stored list: {int(pd.read_csv(STORED / "QA08_detail.csv").n_violations.sum())}). Method: reuse of the check, recomputed from the seed-level table: (tr_, ev_, trpool_, evpool_) observed_eligible = observed_value + observed_missing; for tr_ and ev_: total = unavailable + structural_absence + observed_eligible and observed_value >= observed_zero.', C['run_date'], C['code_commit'])
+# QA09
+ev, _ = copy_stored('QA09', 'QA09_detail.csv'); d9 = pd.read_csv(STORED / 'QA09_detail.csv'); nf = int((~d9.monotone_ok.astype(bool)).sum())
+row('QA09', REL.loc['QA09'].unit, len(d9), len(d9) - nf, nf, status_of(nf), ev, 'Method: reuse. Reads the seed-level table: ev_unavailable_rate (= ev_n_cells_unavailable / ev_n_cells_total) is non-increasing P1 >= P2 >= P3 >= P4 in every group (task, regime, window, split, subgroup, model, seed, pipeline), tolerance 1e-12.')
+# QA10
+put_file(stored('QA10', 'QA10_detail.csv'), 'QA10_detail.csv'); ev = put_df(Q10, 'qa10_summary.csv', sha(STORED / 'QA10_detail.csv'), 'computed from the table (groups and units)')
+d10 = pd.read_csv(STORED / 'QA10_detail.csv'); d10a = d10[d10.is_ALL_slice.astype(bool)]; nf = int((~d10a.fixed_ok.astype(bool)).sum())
+row('QA10', REL.loc['QA10'].unit, len(d10a), len(d10a) - nf, nf, status_of(nf), ev,
+    f'Scope: the {F(len(d10a))} ALL/ALL groups = {int(units_in)} units x {len(d10a) // int(units_in)} groups (3 windows x 17 pipelines x 2 splits); all units are included (qa10_summary.csv). The SEEN/UNSEEN subgroup groups (14,688) are listed in the stored output; their support changes with the phase by design (the seen flag is computed at the cutoff of each phase) and they are not counted as violations. '
+    'Method: reuse. Reads the seed-level table: c0/c1/c2_support of the evaluation set is equal across P1-P4 in every ALL/ALL group (task, window, split, model, seed, pipeline).')
+# QA11
+ev, o11 = copy_stored('QA11', 'QA11_tensor_check.json'); bt = o11['by_task']
+n11 = sum(t['cells_checked'] for t in bt); nf11 = sum(t['cells_nan'] + t['cells_not_equal_own_column_constant'] + t['mask_cells_not_0'] + t['flag_cells_not_0'] for t in bt)
+row('QA11', REL.loc['QA11'].unit, n11, n11 - nf11, nf11, status_of(nf11), ev,
+    f'Scope: the input tensors of the five pipelines without balancing (V0, V1, V5, V9, V13), windows W1-W3, test view, phases P1-P3, all rows, {o11["views_checked"]} views; the 12 pipelines with balancing are not read (they reuse the evaluation files of the parent imputer, inferred from the manifests). '
+    f'Method: reuse. {F(n11)} cells of unavailable phases (' + ', '.join(f'{t["task"]} {F(t["cells_checked"])}' for t in bt) + '): ' + f'{sum(t["cells_not_equal_own_column_constant"] for t in bt)} cells different from the column constant, {sum(t["mask_cells_not_0"] for t in bt)} non-zero masks, {sum(t["flag_cells_not_0"] for t in bt)} non-zero phase flags.')
+# QA14
+ev, o14 = copy_stored('QA14', 'QA14_sanity.json')
+row('QA14', REL.loc['QA14'].unit, o14['run_rows'], o14['run_rows'] - o14['violations_run'], o14['violations_run'], status_of(o14['violations_run']), ev,
+    f'Scope: the shared feature tables of the hybrid scenario and the two views, not each unit or run file; the {o14["runs_bound"]} runs of CQ seed 42 (recurrent models) are bound to these inputs by manifest identifiers (data release id, input manifest sha256, split, phase, dictionary, label, layout sha256: {o14["runs_with_any_field_different"]} runs with a different field); the static layout of 11 columns and the control-regime inputs are not checked. '
+    f'Method: reuse. Six input checks (prefix nesting, label identity, split identity, future perturbation, cutoff equality, cardinality): {o14["run_rows"]} rows, {o14["violations_run"]} violations, 100% of the sample; the checks do not use checkpoints, predictions or GPU.')
+# QA17
+ev, o17 = copy_stored('QA17', 'qa17_outcome.json'); sc = o17['status_counts']
+p17 = sum(v for k, v in sc.items() if k.endswith(':PASS')); nc17 = sum(v for k, v in sc.items() if k.endswith('NOT_CHECKABLE')); f17 = o17['rows'] - p17 - nc17
+row('QA17', REL.loc['QA17'].unit, o17['rows'], p17, f17, o17['status'], ev,
+    f'Scope: {F(o17["rows"])} column cases (seed-level 561 + seed-aggregated 1,797); {F(p17)} are checked and pass, {nc17} (columns that are entirely NULL) are NOT_CHECKABLE; pass + fail = {F(p17 + f17)} of {F(o17["rows"])}, so the row is PARTIAL. '
+    'Method: reuse. Reads both tables and the unit dictionaries; the cost cross-checks pass; the value-domain check finds 0 columns outside the domain.')
+# QA18
+ev, _ = copy_stored('QA18', 'QA18_detail.csv'); d18 = pd.read_csv(STORED / 'QA18_detail.csv'); nr = d18[~d18.is_reason_column.astype(bool)]
+tot18 = int(nr.n_null.sum()); ex_un = int(nr.n_null_without_reason_exact_key.sum()); wc_un = int(nr.n_null_without_reason_wildcard_aware.sum()); rc18 = int(d18[d18.is_reason_column.astype(bool)].n_null.sum())
+row('QA18', REL.loc['QA18'].unit, tot18, tot18 - wc_un, wc_un, status_of(wc_un), ev,
+    f'Method: reuse. Reads the seed-level table: every NULL cell outside the *_reason columns must have a key in the null_reason_map of its row (wildcard keys such as val_* or *_prev are supported with fnmatch). NULL cells outside the *_reason columns: {F(tot18)}; with an exact key: {F(tot18 - ex_un)}; matched by a wildcard key only: {F(ex_un)}; without a reason: {wc_un}. The NULL cells of the *_reason columns themselves ({F(rc18)}) are not counted.')
+# QA20
+ev, _ = copy_stored('QA20', 'QA20_detail.csv'); d20 = pd.read_csv(STORED / 'QA20_detail.csv'); nf = int((d20.dup_rows + d20.null_keys).sum())
+row('QA20', REL.loc['QA20'].unit, int(d20.rows.sum()), int(d20.rows.sum()) - nf, nf, status_of(nf), ev, 'Method: reuse. Reads both tables: meta_obs_id is unique in the seed-level table (73,440 rows) and meta_obs_id_agg in the seed-aggregated table (24,480 rows), no duplicate and no null key; the count of the row is the sum of both tables.')
+# QA19, QA24
+put_file(stored('QA19', 'QA19_detail.csv'), 'QA19_detail.csv'); ev = put_df(Q19, 'qa19_summary.csv', sha(STORED / 'QA19_detail.csv'), 'computed from the table and the dictionary')
+nr19 = int(Q19.loc[Q19.item == 'columns without a role', 'value'].iloc[0])
+row('QA19', 'columns', len(SCHEMA), len(SCHEMA) - nr19, nr19, 'PASS' if nr19 == 0 and set(SCHEMA) == set(DIC.column_name) else 'FAIL', ev,
+    f'Method: reuse of the check, summary computed from the table and the dictionary. Reads the seed-level table schema and the column dictionary: {len(SCHEMA)} columns in the table, {len(DIC)} in the dictionary, the two sets are {"equal" if set(SCHEMA) == set(DIC.column_name) else "different"}; every column has a role (' + ', '.join(f'{k} {v}' for k, v in sorted(roles.items())) + '); none has the role UNASSIGNED. QA19_detail.csv lists the columns without a role (empty).', C['run_date'], C['code_commit'])
+put_file(stored('QA24', 'QA24_detail.csv'), 'QA24_detail.csv'); ev = put_df(Q24, 'qa24_summary.csv', sha(STORED / 'QA24_detail.csv'), 'computed from the table')
+nv24 = int(Q24.n_runs_with_more_than_one_value.sum()); n24 = int(Q24.n_runs.iloc[0]) * len(Q24)
+row('QA24', 'run x run-level column pairs', n24, n24 - nv24, nv24, status_of(nv24), ev,
+    f'Method: reuse of the check, summary recomputed from the table. Reads the seed-level table: {len(Q24)} run-level columns (s_eff*, probe, time, energy, parameter counts, model tier, variant role) have one value within each of the {F(Q24.n_runs.iloc[0])} runs (run_id_after) over all phases, splits and subgroups; runs with more than one value: {nv24}. s_leak_probe_n_eval is not included because it differs between VALIDATION and TEST (split level). QA24_detail.csv lists the violations (empty).', C['run_date'], C['code_commit'])
+# QA22
+ev, o22 = copy_stored('QA22', 'qa22_summary.json')
+prim = {k: v for k, v in o22['tasks'].items() if 'window_registry' in k}
+n22 = sum(v['windows'] for v in prim.values()); f22 = sum(v['windows'] for v in prim.values() if not (v['passed_function_on_stored'] and v['passed_function_on_recomputed']))
+row('QA22', REL.loc['QA22'].unit, n22, n22 - f22, f22, status_of(f22), ev,
+    'Scope: the window-level split registries of CQ and LO, not the offering-level source table; the registry does not record a byte hash of the raw source. Method: reuse. The end-time order of the splits (tau_w <= min_evaluation_end) is evaluated two ways (stored flag; recomputed from the dates) for each task x window.')
 r = REL.loc['QA16']
-rows['QA16'] = ['QA16', r['name'], r.layer, r.unit, 0, 0, 0, 'NOT_RUN', '', '', '', '', 'Method: run on the final file set of the data record; the file names of the record are fixed at packaging, so the check is run then.']
+rows['QA16'] = ['QA16', r['name'], r.layer, r.unit, 0, 0, 0, 'NOT_RUN', '', '', '', '', 'Method: run on the final file set of the data record; the file names of the record are fixed at packaging, so the check is run then.']; DIFF_OK['QA16'] = False
 
 # =============================== QA21 ====================================================
 K = pd.read_csv(C['qa21'] + '/qa21_a_key_overlap_by_window.csv'); B = pd.read_csv(C['qa21'] + '/qa21_b_train_label_end_vs_tau.csv')
-c1 = K[K.result.isin(['PASS', 'FAIL'])]; c2 = B[B.role == 'TRAIN']
-S3 = json.load(open(C['qa21'] + '/qa21_cond3_cond4_summary.json')); C5 = pd.read_csv(C['qa21'] + '/qa21_cond5_imputer_predictors_by_state.csv')
-n3 = S3['n_runs_in_link_table']
-conds = [(1, 'no key shared between partitions', bool((c1.result == 'PASS').all()), f'{len(c1)} intersections (enrollment_id, offering_id) over 6 task x window: all {int(c1.n_overlap.sum())}'),
+c1 = K[K.result.isin(['PASS', 'FAIL'])]; c2 = B[B.role == 'TRAIN']; info = K[K.result == 'INFO']
+S3 = json.load(open(C['qa21'] + '/qa21_cond3_cond4_summary.json')); C5 = pd.read_csv(C['qa21'] + '/qa21_cond5_imputer_predictors_by_state.csv'); PR = pd.read_csv(C['qa21'] + '/qa21_cond5_predictors_by_state.csv')
+n3c = S3['n_runs_in_link_table']
+conds = [(1, 'no key shared between partitions', bool((c1.result == 'PASS').all()), f'{len(c1)} intersections (enrollment_id, offering_id) over 6 task x window x 3 pairs: all {int(c1.n_overlap.sum())}. The same table shows overlaps on user_id ({F(info[info.key == "user_id"].n_overlap.sum())}) and course_id ({F(info[info.key == "course_id"].n_overlap.sum())}) summed over the 18 task x window x pair rows; they are marked INFO and are not part of the condition (different partitions of the same learners and courses)'),
          (2, 'no TRAIN label available after train_cutoff - embargo', bool((c2.result == 'PASS').all()), f'computed per enrollment row from the offering end date against tau_w minus the registered embargo ({int(c2.registered_embargo_gap_days.max())} days): TRAIN rows ending after the limit: {int(c2.n_labels_after_limit.sum())}, over {len(c2)} task x window'),
-         (3, 'preprocessor fitted on TRAIN only', S3['cond3_pass'] == n3, f"{S3['cond3_pass']}/{n3} runs (via {len(pd.read_csv(C['qa21'] + '/qa21_s1_states_cond3_cond4.csv'))} S1 manifests)"),
-         (4, 'no filling of future-unavailable cells', S3['cond4_pass'] == n3, f"{S3['cond4_pass']}/{n3} runs (future_imputed_cells = 0)"),
-         (5, 'imputer_predictors contain no is_label_proxy = 1 feature', int((C5.n_proxy > 0).sum()) == 0, f'{int((C5.n_proxy == 0).sum())}/{len(C5)} S1 states with a multivariate imputer without a proxy name (dictionary of the run: rulings 21 and 67)')]
+         (3, 'preprocessor fitted on TRAIN only', S3['cond3_pass'] == n3c, f"{S3['cond3_pass']}/{n3c} runs (via {len(pd.read_csv(C['qa21'] + '/qa21_s1_states_cond3_cond4.csv'))} S1 manifests)"),
+         (4, 'no filling of future-unavailable cells', S3['cond4_pass'] == n3c, f"{S3['cond4_pass']}/{n3c} runs (future_imputed_cells = 0)"),
+         (5, 'imputer_predictors contain no is_label_proxy = 1 feature', int((C5.n_proxy > 0).sum()) == 0, f'{int((C5.n_proxy == 0).sum())}/{len(C5)} S1 states with a multivariate imputer without a proxy name; predictor names by state with the flag of the dictionary of the run in qa21_cond5_predictors_by_state.csv ({F(len(PR))} names, {int(PR.is_label_proxy.sum())} flagged; {int((PR.exemption == "ruling 21").sum())} names exempted by ruling 21 and {int((PR.exemption == "ruling 67").sum())} by ruling 67)')]
 TT = pd.DataFrame([dict(condition=c, definition=d, result='PASS' if ok else 'FAIL', evidence=e) for c, d, ok, e in conds]); TT.to_csv(E / 'qa21_conditions.csv', index=False)
-for f in ['qa21_a_key_overlap_by_window', 'qa21_a_partition_unit_check', 'qa21_a_test_phase_consistency', 'qa21_b_train_label_end_vs_tau', 'qa21_s1_states_cond3_cond4', 'qa21_runs_cond3_cond4', 'qa21_cond5_imputer_predictors_by_state']:
+for f in ['qa21_a_key_overlap_by_window', 'qa21_a_partition_unit_check', 'qa21_a_test_phase_consistency', 'qa21_b_train_label_end_vs_tau', 'qa21_s1_states_cond3_cond4', 'qa21_runs_cond3_cond4', 'qa21_cond5_imputer_predictors_by_state', 'qa21_cond5_predictors_by_state']:
     put_file(f"{C['qa21']}/{f}.csv", f'{f}.csv')
-inp = pd.read_csv(C['qa21'] + '/qa21_inputs_sha256.csv'); inp['file'] = inp.path_relative_to_repo.map(base)
-put_df(inp[['input', 'file', 'sha256', 'n_rows']], 'qa21_inputs_sha256.csv', sha(C['qa21'] + '/qa21_inputs_sha256.csv'), 'path column reduced to the file name')
+inp = pd.read_csv(C['qa21'] + '/qa21_inputs_sha256.csv'); inp['file'] = [f"{re.sub(r'[^A-Za-z0-9]+', '_', str(i)).strip('_')}.parquet" for i in inp.input]
+put_df(inp[['input', 'file', 'sha256', 'n_rows']], 'qa21_inputs_sha256.csv', sha(C['qa21'] + '/qa21_inputs_sha256.csv'), 'file column replaced by a neutral identifier made from the input name')
 npass = int((TT.result == 'PASS').sum()); r = REL.loc['QA21']
-INDEX.append(dict(file='evidence/qa21_conditions.csv', sha256=sha(E / 'qa21_conditions.csv'), source_sha256='', transformation='computed'))
-rows['QA21'] = ['QA21', r['name'], r.layer, 'điều kiện của kiểm (5 điều)', 5, npass, 5 - npass, 'PASS' if npass == 5 else 'FAIL', 'evidence/qa21_conditions.csv', sha(E / 'qa21_conditions.csv'), C['run_date'], C['code_commit'],
-                'Five registered conditions with the dictionary of the run (ruling 21: eight behavioural prefix bases of CQ; ruling 67: per-phase coverage families as observed behaviour up to the cutoff). ' + ' | '.join(f'C{c}: {e}' for c, _, _, e in conds)]
+idx('qa21_conditions.csv', '', 'computed')
+row('QA21', 'điều kiện của kiểm (5 điều)', 5, npass, 5 - npass, 'PASS' if npass == 5 else 'FAIL', ('evidence/qa21_conditions.csv', sha(E / 'qa21_conditions.csv')),
+    'Five registered conditions with the dictionary of the run (ruling 21: eight behavioural prefix bases of CQ; ruling 67: per-phase coverage families as observed behaviour up to the cutoff). ' + ' | '.join(f'C{c}: {e}' for c, _, _, e in conds), C['run_date'], C['code_commit'])
 
 # =============================== QA23 ====================================================
 S = pd.read_csv(C['qa23'] + '/qa23_summary_by_phase.csv'); U = pd.read_csv(C['qa23'] + '/qa23_unlisted_columns.csv'); R = pd.read_csv(C['qa23'] + '/qa23_review_table_check.csv')
 R['ground_of_the_review'] = R.ground_of_the_review.map(neutral_ground)
 put_file(C['qa23'] + '/qa23_audit_by_feature.csv', 'qa23_audit_by_feature.csv'); put_file(C['qa23'] + '/qa23_unlisted_columns.csv', 'qa23_unlisted_columns.csv')
 put_df(R, 'qa23_review_table_check.csv', sha(C['qa23'] + '/qa23_review_table_check.csv'), 'ground label "review of <date>" replaced by "author review"')
-inp = pd.read_csv(C['qa23'] + '/qa23_inputs_sha256.csv'); inp['file'] = inp.path_relative_to_repo.map(base)
-put_df(inp[['input', 'file', 'sha256']], 'qa23_inputs_sha256.csv', sha(C['qa23'] + '/qa23_inputs_sha256.csv'), 'path column reduced to the file name')
+inp = pd.read_csv(C['qa23'] + '/qa23_inputs_sha256.csv'); inp['file'] = [f"{re.sub(r'[^A-Za-z0-9]+', '_', str(i)).strip('_')}.parquet" for i in inp.input]
+put_df(inp[['input', 'file', 'sha256']], 'qa23_inputs_sha256.csv', sha(C['qa23'] + '/qa23_inputs_sha256.csv'), 'file column replaced by a neutral identifier made from the input name')
 rv = pd.read_csv(C['review_table']); rv['ground_of_the_review'] = rv.ground_of_the_review.map(neutral_ground)
 put_df(rv, 'inputs_at_or_above_threshold_review.csv', sha(C['review_table']), 'ground label "review of <date>" replaced by "author review"')
 put_file(C['qa23'] + '/qa23_summary_by_phase.csv', 'qa23_summary_by_phase.csv')
-ok23 = int(S.qa23_ok.sum()); r = REL.loc['QA23']
-rows['QA23'] = ['QA23', 'Kiểm toán liên hệ proxy nhãn', r.layer, r.unit, len(S), ok23, len(S) - ok23, 'PASS' if ok23 == len(S) else 'FAIL', 'evidence/qa23_summary_by_phase.csv', sha(E / 'qa23_summary_by_phase.csv'), C['run_date'], C['code_commit'],
-                f"Dictionary of the run: ruling 21 (eight behavioural prefix bases of CQ), ruling 67 (per-phase coverage families), and the review table (sha256 {sha(C['review_table'])[:16]}… of the file received; the copy in the evidence has the neutral ground label; {len(R)} columns: " +
-                ', '.join(f'{int(n)} by {g}' for g, n in R.groupby('ground_of_the_review').size().items()) + f'). Columns at or above the threshold: {int(S.n_needs_review.sum())} column-cells; columns at or above the threshold that are not in the review table: {len(U)}; table columns not at or above the threshold in this audit: {int((~R.flagged_in_this_audit).sum())}. Thresholds and scope as registered.']
+ok23 = int(S.qa23_ok.sum())
+row('QA23', REL.loc['QA23'].unit, len(S), ok23, len(S) - ok23, 'PASS' if ok23 == len(S) else 'FAIL', ('evidence/qa23_summary_by_phase.csv', sha(E / 'qa23_summary_by_phase.csv')),
+    f"Dictionary of the run: ruling 21 (eight behavioural prefix bases of CQ), ruling 67 (per-phase coverage families), and the review table (sha256 {sha(C['review_table'])[:16]}… of the file received; the copy in the evidence has the neutral ground label; {len(R)} columns: " +
+    ', '.join(f'{int(n)} by {g}' for g, n in R.groupby('ground_of_the_review').size().items()) + f'). Columns at or above the threshold: {int(S.n_needs_review.sum())} column-cells; columns at or above the threshold that are not in the review table: {len(U)}; table columns not at or above the threshold in this audit: {int((~R.flagged_in_this_audit).sum())}. Thresholds and scope as registered.',
+    C['run_date'], C['code_commit'], name='Kiểm toán liên hệ proxy nhãn')
 
 # =============================== QA07 and QA12: one per-file table =======================
 KEY = ['unit', 'window_id', 'pipeline_id', 'eval_split', 'phase_id']
 Q7C = ['qa07_n_nonfinite_prob', 'qa07_n_prob_out_of_0_1', 'qa07_n_sum_viol', 'qa07_n_bad_label', 'qa07_n_argmax_mismatch', 'qa07_n_pred_below_max']
-OLD = pd.read_csv(C['old_read']); OLD = OLD[OLD.group != 'mantis_v0'].copy()
-OLD['unit'] = 'CQ_' + OLD.model + '_seed42'
+OLD = pd.read_csv(C['old_read']); OLD = OLD[OLD.group != 'mantis_v0'].copy(); OLD['unit'] = 'CQ_' + OLD.model + '_seed42'
 NEW = pd.concat([pd.read_csv(f) for f in C['qa07_new']], ignore_index=True); NEW['unit'] = 'CQ_' + NEW.model + '_seed42'
 M1 = OLD.merge(NEW[KEY + ['sha256'] + Q7C + ['qa07_max_abs_sum_err', 'qa07_n_ties']].rename(columns={c: c + '_n' for c in Q7C + ['qa07_max_abs_sum_err', 'qa07_n_ties', 'sha256']}), on=KEY, how='left')
 assert M1.sha256_n.notna().all() and (M1.sha256 == M1.sha256_n).all(), 'the files read for QA07 are not the files read for QA12'
 for c in Q7C + ['qa07_max_abs_sum_err', 'qa07_n_ties']:
     M1[c] = M1[c + '_n']
 ca = [c for c in M1.columns if c.endswith('_sha256_available')][0]; ce = [c for c in M1.columns if c.startswith('sha256_equals_') and c != 'sha256_equals_earlier'][0]
-M1['earlier_sha256_available'] = M1[ca]; M1['sha256_equals_earlier'] = M1[ce]
-A1 = M1
-U = pd.concat([pd.read_csv(f) for f in sorted(glob.glob(C['units_dir'] + '/*_qa_files.csv'))], ignore_index=True)
-U = U[~U.unit.isin(['CQ_RNN_seed42', 'CQ_LSTM_seed42', 'CQ_GRU_seed42', 'CQ_BILSTM_seed42']) & ~((U.unit == 'CQ_MANTIS_V2_seed42') & (U.window_id == 'W2'))]
+M1['earlier_sha256_available'] = M1[ca]; M1['sha256_equals_earlier'] = M1[ce]; A1 = M1
+U_ = pd.concat([pd.read_csv(f) for f in sorted(glob.glob(C['units_dir'] + '/*_qa_files.csv'))], ignore_index=True)
+U_ = U_[~U_.unit.isin(['CQ_RNN_seed42', 'CQ_LSTM_seed42', 'CQ_GRU_seed42', 'CQ_BILSTM_seed42']) & ~((U_.unit == 'CQ_MANTIS_V2_seed42') & (U_.window_id == 'W2'))]
 EARL = pd.read_csv(C['earlier_files'])
-M2 = U.merge(EARL[KEY + ['sha256']].rename(columns={'sha256': 'earlier_sha256'}), on=KEY, how='left')
+M2 = U_.merge(EARL[KEY + ['sha256']].rename(columns={'sha256': 'earlier_sha256'}), on=KEY, how='left')
 M2['earlier_sha256_available'] = M2.earlier_sha256.notna(); M2['sha256_equals_earlier'] = M2.sha256 == M2.earlier_sha256
 assert M2.duplicated(KEY).sum() == 0 and A1.duplicated(KEY).sum() == 0 and not (set(map(tuple, A1[KEY].values)) & set(map(tuple, M2[KEY].values)))
 KEEP = KEY + ['bytes', 'sha256', 'n_rows', 'qa07_n_nonfinite_prob', 'qa07_n_prob_out_of_0_1', 'qa07_max_abs_sum_err', 'qa07_n_sum_viol', 'qa07_n_bad_label', 'qa07_n_argmax_mismatch', 'qa07_n_pred_below_max', 'qa07_n_ties',
               'qa12_split_col_ok', 'qa12_synthetic_like_columns', 'qa12_n_hash_null', 'qa12_n_hash_duplicate', 'qa12_pop_checked', 'qa12_n_not_in_population', 'qa12_pop_coverage', 'qa21p1_val_test_overlap', 'earlier_sha256_available', 'sha256_equals_earlier']
-ALL = pd.concat([A1.assign(read_of='stored run archives')[KEEP + ['read_of']], M2.assign(read_of='stored unit files')[KEEP + ['read_of']]], ignore_index=True)
+ALL = pd.concat([A1.assign(file_set='per-run files')[KEEP + ['file_set']], M2.assign(file_set='per-unit files')[KEEP + ['file_set']]], ignore_index=True)
 ALL['qa07_file_ok'] = (ALL[Q7C] == 0).all(axis=1)
 ALL['qa12_file_ok'] = ((ALL.qa12_n_not_in_population == 0) & (ALL.qa12_n_hash_null == 0) & (ALL.qa12_n_hash_duplicate == 0) & (ALL.qa12_split_col_ok == True) & ALL.qa12_synthetic_like_columns.isna() & (ALL.qa12_pop_checked.astype(str) == 'True'))
 assert len(ALL) == 1836 * 8, len(ALL)
-ef_all, es_all = put_df(ALL, 'qa07_qa12_prediction_files.csv', '', 'one row per prediction file (14,688); tar and folder names are not kept; sha256 of each file kept')
+ef_all = put_df(ALL, 'qa07_qa12_prediction_files.csv', '', 'one row per prediction file (14,688); archive and folder names are not kept; sha256 of each file kept')
 n_all = len(ALL); ok07, ok12 = int(ALL.qa07_file_ok.sum()), int(ALL.qa12_file_ok.sum())
 n_runs_read = int(len(A1) // 8); n_other = len(M2)
 eqv = int(ALL.sha256_equals_earlier.sum()); hasv = int(ALL.earlier_sha256_available.sum())
 vt = ALL[ALL.qa21p1_val_test_overlap.notna()]
-scope = (f'Scope: all {n_all:,} prediction files of 1,836 runs (8 each), read from the stored files: {len(A1):,} files of {n_runs_read} runs from the stored run archives and {n_other:,} files of the other {1836 - n_runs_read:,} runs from the stored unit files. '
-         f'Files with a sha256 in the per-file table of the earlier check: {hasv:,}; equal: {eqv:,}. Of the {len(A1):,} files of the {n_runs_read} runs, {int(A1.sha256_equals_earlier.sum())} equal the earlier file (these runs hold files written by their own runs); of the other {n_other:,} files, {int(M2.sha256_equals_earlier.sum()):,} equal and {n_other - int(M2.sha256_equals_earlier.sum())} differ.')
-rows['QA07'] = ['QA07', REL.loc['QA07']['name'], REL.loc['QA07'].layer, 'file dự đoán', n_all, ok07, n_all - ok07, 'PASS' if ok07 == n_all else 'FAIL', ef_all, es_all, C['run_date'], C['code_commit'],
-                'Per file: columns present, no NaN or inf, probabilities in [0, 1], |sum of probabilities - 1| within 1e-4, y_true and y_pred valid labels, y_pred equal to the argmax, no y_pred below the maximum probability (ties counted separately). All criteria are computed from the files for every one of the files. ' + scope]
-rows['QA12'] = ['QA12', REL.loc['QA12']['name'], REL.loc['QA12'].layer, 'file dự đoán VALIDATION/TEST', n_all, ok12, n_all - ok12, 'PASS' if ok12 == n_all else 'FAIL', ef_all, es_all, C['run_date'], C['code_commit'],
-                f'Per file: eval_split equals the split of the file; no null or duplicate enrollment_id_hash; every hash is the salted hash of a real enrollment of the same window, split and phase (rows outside the population: {int(ALL.qa12_n_not_in_population.sum())}); no synthetic-like column name; VALIDATION and TEST keys of one run and phase disjoint ({int(vt.qa21p1_val_test_overlap.sum())} shared keys over {len(vt):,} pairs). ' + scope]
+scope = (f'Scope: all {F(n_all)} prediction files of 1,836 runs (8 each), read from the stored files: {F(len(A1))} files of {n_runs_read} runs (file_set "per-run files") and {F(n_other)} files of the other {F(1836 - n_runs_read)} runs (file_set "per-unit files"). '
+         f'Files with a sha256 in the per-file table of the earlier check: {F(hasv)}; equal: {F(eqv)}. Of the {F(len(A1))} files of the {n_runs_read} runs, {int(A1.sha256_equals_earlier.sum())} equal the earlier file (these runs hold files written by their own runs); of the other {F(n_other)} files, {F(M2.sha256_equals_earlier.sum())} equal and {F(n_other - int(M2.sha256_equals_earlier.sum()))} differ.')
+row('QA07', 'file dự đoán', n_all, ok07, n_all - ok07, 'PASS' if ok07 == n_all else 'FAIL', ef_all, scope + ' Method: per file: columns present, no NaN or inf, probabilities in [0, 1], |sum of probabilities - 1| within 1e-4, y_true and y_pred valid labels, y_pred equal to the argmax, no y_pred below the maximum probability (ties counted separately); all criteria are computed from the file for every one of the files.', C['run_date'], C['code_commit'])
+row('QA12', 'file dự đoán VALIDATION/TEST', n_all, ok12, n_all - ok12, 'PASS' if ok12 == n_all else 'FAIL', ef_all,
+    scope + f' Method: per file: eval_split equals the split of the file; no null or duplicate enrollment_id_hash; every hash is the salted hash of a real enrollment of the same window, split and phase (rows outside the population: {int(ALL.qa12_n_not_in_population.sum())}); no synthetic-like column name; VALIDATION and TEST keys of one run and phase disjoint ({int(vt.qa21p1_val_test_overlap.sum())} shared keys over {F(len(vt))} pairs).', C['run_date'], C['code_commit'])
 
 # =============================== QA13 =====================================================
 SRC13 = Path(C['qa13_release_file']); assert sha(SRC13) == REL.loc['QA13'].evidence_sha256, 'QA13 evidence differs from the recorded value'
-rec = pd.read_csv(SRC13); rec = rec[~rec.scope.astype(str).str.match(r'^(CQ|LO)_')].copy()   # the 204 rows of the data-set runs; the other rows belong to control regimes
-rec['scope'] = 'stored_checkpoint'
-mm = pd.read_csv(C['qa13_mantis'])
-rec['pass'] = rec.verdict_final == 'OK'
-mm['pass'] = mm.run_pass.astype(str) == 'True'
+rec = pd.read_csv(SRC13); rec = rec[~rec.scope.astype(str).str.match(r'^(CQ|LO)_')].copy()
+rec['scope'] = 'stored_checkpoint'; rec['pass'] = rec.verdict_final == 'OK'
+mm = pd.read_csv(C['qa13_mantis']); mm['pass'] = mm.run_pass.astype(str) == 'True'
 KIND = pd.concat([pd.DataFrame(dict(kind='recurrent', model=rec.model_name, window_id=rec.window_id, pipeline_id=rec.pipeline_id, checkpoint_sha256=rec.model_pt_sha256, best_epoch_in_checkpoint=rec.ckpt_best_epoch,
-                                    best_epoch_recorded=rec.best_epoch_reference, layout_matches=rec.layout_sha_matches_recorded, **{'pass': rec['pass']})),
+                                    best_epoch_recorded=rec.reference_best_epoch, layout_matches=rec.layout_sha_matches_recorded, **{'pass': rec['pass']})),
                   pd.DataFrame(dict(kind='mantis', model='MANTIS_V2', window_id='W2', pipeline_id=mm.pipeline, checkpoint_sha256=mm.checkpoint_sha256, best_epoch_in_checkpoint=mm.ckpt_best_epoch,
                                     best_epoch_recorded=mm.record_best_epoch, layout_matches=mm.same_preprocessing_across_17, **{'pass': mm['pass']}))], ignore_index=True)
-put_df(KIND, 'qa13_runs.csv', sha(SRC13), f'recurrent rows of the stored evidence (the {len(rec)} rows of the data-set runs, not the control-regime rows) and the 17 MantisV2 rows, in one table; scope label renamed')
-put_df(rec.drop(columns=['pass']), 'qa13_recurrent_runs_detail.csv', sha(SRC13), '204 rows of the stored evidence file; scope label renamed')
+assert KIND.best_epoch_recorded.notna().all()
+put_df(KIND, 'qa13_runs.csv', sha(SRC13), f'the {len(rec)} recurrent rows of the stored evidence (the rows of the data-set runs, not the control-regime rows) and the 17 MantisV2 rows in one table; scope label renamed; pass = stored verdict_final == OK (recurrent) or run_pass (MantisV2)')
+put_df(rec.drop(columns=['pass']), 'qa13_recurrent_runs_detail.csv', sha(SRC13), f'{len(rec)} rows of the stored evidence file; scope label renamed')
 put_file(C['qa13_mantis'], 'qa13_mantis_runs_detail.csv')
-COV = pd.read_csv(C['qa13_coverage'])
-checked = set(zip(KIND.model, KIND.window_id, KIND.pipeline_id))
-COV['unit'] = COV.task + '_' + COV.model + '_seed' + COV.seed.astype(str)
-COV['file_checked_in_this_row_set'] = [(m, w, p) in checked and u == 'CQ_' + m + '_seed42' for m, w, p, u in zip(COV.model, COV.window, COV.pipeline, COV.unit)]
-cov_out = COV[['unit', 'window', 'pipeline', 'n_checkpoint_files', 'checkpoint_name', 'hash_kind', 'hash_value', 'ambiguity', 's1_preprocessor_sha256', 'package_kind', 'n_manifests_for_run', 'file_checked_in_this_row_set']]
-put_df(cov_out, 'qa13_coverage_by_run.csv', sha(C['qa13_coverage']), 'package and source columns removed; unit identifier added')
-n13 = len(KIND); p13 = int(KIND['pass'].sum()); other13 = cov_out[~cov_out.file_checked_in_this_row_set]
-cnt = other13.groupby('unit').size()
-rows['QA13'] = ['QA13', REL.loc['QA13']['name'], REL.loc['QA13'].layer, 'lần chạy', n13, p13, n13 - p13, 'PARTIAL' if n13 < 1836 else ('PASS' if p13 == n13 else 'FAIL'), 'evidence/qa13_runs.csv', sha(E / 'qa13_runs.csv'), REL.loc['QA13'].run_date, commit_of(REL.loc['QA13'].code_commit),
-                f'Per run: sha256 of the checkpoint, the preprocessing embedded in the checkpoint equals the stored layout, best_epoch in the checkpoint equals the recorded value; one checkpoint per run for all four phases. Checked on the stored checkpoints and manifests: {int((KIND.kind == "recurrent").sum())} recurrent runs of CQ seed 42 (RNN, LSTM, GRU, BILSTM) and {int((KIND.kind == "mantis").sum())} MantisV2 runs of CQ seed 42, window W2 ({n13} runs, {p13} pass). '
-                f'The other {1836 - n13:,} of the 1,836 runs ({len(cnt)} units, {int(cnt.sum()):,} runs counted in qa13_coverage_by_run.csv) are covered only by the per-run coverage table: every run has one checkpoint file with a recorded sha256 (hash taken from the checkpoint listing or the run manifest); the checkpoints themselves were not read.']
+COV = pd.read_csv(C['qa13_coverage']); COV['unit'] = COV.task + '_' + COV.model + '_seed' + COV.seed.astype(str)
+chk = set(zip(KIND.model, KIND.window_id, KIND.pipeline_id))
+COV['file_checked_in_qa13_runs'] = [(m, w, p) in chk and u == 'CQ_' + m + '_seed42' for m, w, p, u in zip(COV.model, COV.window, COV.pipeline, COV.unit)]
+HK = {'sha256_tar_stream': 'sha256_of_file_read_from_run_file', 'sha256_drive_listing': 'sha256_from_file_listing'}
+COV['hash_kind'] = COV.hash_kind.map(HK).fillna(COV.hash_kind)
+COV['checkpoint_kind'] = COV.checkpoint_name.map(lambda x: 'model.pt' if base(x) == 'model.pt' else 'probe_head.pt' if base(x) == 'probe_head.pt' else 'other')
+cov_out = COV[['unit', 'window', 'pipeline', 'n_checkpoint_files', 'checkpoint_kind', 'hash_kind', 'hash_value', 'ambiguity', 's1_preprocessor_sha256', 'n_manifests_for_run', 'file_checked_in_qa13_runs']]
+put_df(cov_out, 'qa13_coverage_by_run.csv', sha(C['qa13_coverage']), 'archive, package and source columns removed; checkpoint_name reduced to checkpoint_kind; hash_kind renamed; unit identifier added')
+ck = KIND.merge(COV[['model', 'window', 'pipeline', 'unit', 'hash_value']].rename(columns={'window': 'window_id', 'pipeline': 'pipeline_id'}), on=['model', 'window_id', 'pipeline_id'], how='left')
+ck = ck[ck.unit == 'CQ_' + ck.model + '_seed42']; eqh = int((ck.checkpoint_sha256 == ck.hash_value).sum())
+oth = cov_out[~cov_out.file_checked_in_qa13_runs]; hk = oth.hash_kind.value_counts().to_dict(); n13 = len(KIND); p13 = int(KIND['pass'].sum())
+row('QA13', 'lần chạy', n13, p13, n13 - p13, 'PARTIAL' if n13 < 1836 else status_of(n13 - p13), ('evidence/qa13_runs.csv', sha(E / 'qa13_runs.csv')),
+    f'Scope: {n13} of the 1,836 runs are checked on the stored checkpoints and manifests: {int((KIND.kind == "recurrent").sum())} recurrent runs of CQ seed 42 (RNN, LSTM, GRU, BILSTM) and {int((KIND.kind == "mantis").sum())} MantisV2 runs of CQ seed 42, window W2; the verdict of the recurrent runs is the stored verdict_final of the check. The other {F(1836 - n13)} runs ({oth.unit.nunique()} units) are covered only by qa13_coverage_by_run.csv: every run has one checkpoint file with a recorded sha256 '
+    f'({F(hk.get("sha256_of_file_read_from_run_file", 0))} computed by reading the file from the run file, {F(hk.get("sha256_from_file_listing", 0))} taken from the file listing); the embedded preprocessing and best_epoch of these checkpoints were not compared with the stored layout and the recorded values. '
+    f'The coverage table also lists the {n13} checked runs; for them the hash of the coverage table equals the checkpoint hash of qa13_runs.csv in {eqh} cases, because the coverage table describes the earlier checkpoint files of those cells while qa13_runs.csv holds the checkpoints of the runs checked here. '
+    'Method: per run: sha256 of the checkpoint, the preprocessing embedded in the checkpoint equals the stored layout, best_epoch in the checkpoint equals the recorded value; one checkpoint per run for all four phases.')
+
+# =============================== differences from the table recorded before =================
+REASON = {'QA03': 'the stored row counts the full grid (71 metrics x 73,440 rows); the package counts the evaluable cells (after, before and delta all non-NULL)',
+          'QA04': 'the stored row counts the full grid (15 metrics x 73,440 rows); the package counts the evaluable cells (delta, delta_imp and delta_bal all non-NULL)',
+          'QA07': 'the stored row covers 1,768 prediction files of the runs written by their own runs; the package reads all 14,688 files',
+          'QA08': 'the stored row counts 8 identities x 73,440 rows; the package counts the rows with every term present per identity',
+          'QA12': 'the stored row is a manifest-level check of 204 inputs with status PARTIAL; the package reads all 14,688 prediction files',
+          'QA13': 'same 221 runs; the stored row is PASS with a scope of those runs, the package states PARTIAL because 1,615 runs are covered only by the coverage table',
+          'QA16': 'the stored row is PASS on the files of the earlier release; the package runs the check on the final file set of the data record',
+          'QA21': 'the stored row is NOT_RUN; the package runs the five conditions', 'QA23': 'the stored row is NOT_RUN; the package runs the audit'}
+dr = []
+for cid in REL.index:
+    p = rows[cid]; r = REL.loc[cid]
+    if not DIFF_OK.get(cid, False):
+        dr.append(dict(check_id=cid, table_n=int(r.n_units_checked), table_pass=int(r.n_pass), table_fail=int(r.n_fail), table_status=r.status, package_n=p[4], package_pass=p[5], package_fail=p[6], package_status=p[7], reason=REASON.get(cid, 'see note of the row')))
+DF = pd.DataFrame(dr); put_df(DF, 'differences_from_release_table.csv', '', 'computed: rows whose counts or status differ from the table of the data set recorded before')
 
 # =============================== finish ===================================================
-rows['QA16'] = rows['QA16']
 out = pd.DataFrame([rows[f'QA{i:02d}'] for i in range(1, 25)], columns=COLS)
 out.to_csv(O / 'qa_outcomes.csv', index=False)
-IDX = pd.DataFrame(INDEX).drop_duplicates('file'); IDX.to_csv(E / 'EVIDENCE_INDEX.csv', index=False)
-print(out[['check_id', 'n_units_checked', 'n_pass', 'n_fail', 'status']].to_string())
+INDEX = [x for x in INDEX if (E / x['file'].split('/', 1)[1]).exists()]
+IDX = pd.DataFrame(INDEX).drop_duplicates('file', keep='last'); IDX['sha256'] = [sha(O / f) for f in IDX.file]
+IDX.to_csv(E / 'EVIDENCE_INDEX.csv', index=False)
+print(out[['check_id', 'n_units_checked', 'n_pass', 'n_fail', 'status']].to_string()); print(DF[['check_id']].T.to_string())

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Source catalogue of the prediction files of the 36 units, rebuilt from (a) the Drive listing of each seed folder and (b) the per-file tables of the earlier check
+"""Source catalogue of the prediction files of the 36 units, rebuilt from (a) the listing of each seed folder of the remote store and (b) the per-file tables of the earlier check
 (unit, window, pipeline, split, phase, source: archive name or loose file name). One row per file, in the format read by qa_pred_audit.py (pred_files_unified.parquet).
 The source is chosen with the ranking of qa_pred_audit.py (preferred packages first, pilots/replays/ablations last). Whether the chosen file is the file of the earlier table is checked
 afterwards by comparing sha256.

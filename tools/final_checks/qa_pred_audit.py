@@ -1,12 +1,12 @@
 #!/usr/bin/env python
-"""qa_pred_audit.py - per-unit audit of QA07 / QA11 / QA12 / QA13 / QA21 on sample-level predictions and run manifests (READ-ONLY on Drive).
+"""qa_pred_audit.py - per-unit audit of QA07 / QA11 / QA12 / QA13 / QA21 on sample-level predictions and run manifests (READ-ONLY on the remote store).
 
 One unit = (task, model, seed) = 51 runs (3 windows x 17 pipelines) x 2 splits x 4 phases = 408 prediction files.
-The prediction files are never written to disk when they come from a tar (rclone cat | tarfile stream mode, each member is checked in memory).
+The prediction files are never written to disk when they come from an archive (the archive is read as a stream, each member is checked in memory).
 Loose files are copied to --tmp, checked and deleted. Salts are only read into memory (to test that every prediction hash is a real enrollment), never printed or stored.
 
 usage:  python qa_pred_audit.py LO PATCHTST 43 --out OUT_DIR [--tmp TMP_DIR] [--only-tar NAME] [--no-population]
-env:    TEMPO_REPO_ROOT, TEMPO_WORK_ROOT, TEMPO_DRIVE_ROOT_ID, TEMPO_DRIVE_MODEL_ROOT, TEMPO_DRIVE_S1_ROOT, TEMPO_DRIVE_S2_ROOT ('{task}' is replaced), TEMPO_SALT_FILES,
+env:    TEMPO_REPO_ROOT, TEMPO_WORK_ROOT, TEMPO_STORE_CMD, TEMPO_STORE_REMOTE, TEMPO_STORE_MODEL_ROOT, TEMPO_STORE_S1_ROOT, TEMPO_STORE_S2_ROOT ('{task}' is replaced), TEMPO_SALT_FILES,
         TEMPO_SOURCE_PREFER, TEMPO_SOURCE_DENY, TEMPO_TRUNCATED_ARCHIVES (';'-separated lists)
 output: OUT_DIR/<UNIT>_qa_files.csv   one row per prediction file (QA07, QA12 and QA21-part1 columns)
         OUT_DIR/<UNIT>_qa_runs.csv    one row per run (QA13, QA11, QA21 parts, links to S1/S2 manifests)
@@ -31,8 +31,8 @@ import pyarrow.parquet as pq
 
 REPO = Path(os.environ['TEMPO_REPO_ROOT']).as_posix()      # required (no machine-specific default)
 WORK = Path(os.environ['TEMPO_WORK_ROOT']).as_posix()
-ROOT_ID = (os.environ.get('TEMPO_DRIVE_ROOT_ID') or sys.exit('set TEMPO_DRIVE_ROOT_ID to the root folder id of the Drive'))
-RC = ['rclone', '--drive-root-folder-id', ROOT_ID]
+import shlex
+RC = shlex.split(os.environ['TEMPO_STORE_CMD']); REMOTE = os.environ['TEMPO_STORE_REMOTE']   # remote-store client and name of the remote
 TOL = 1e-4
 CLASSES = ['c0', 'c1', 'c2']
 SALTS = [x for x in os.environ.get('TEMPO_SALT_FILES', '').split(';') if x]   # files that hold the salts (read into memory only)
@@ -60,17 +60,17 @@ OUT = Path(args.out); OUT.mkdir(parents=True, exist_ok=True)
 TMP = Path(args.tmp) if args.tmp else OUT / 'tmp'
 TMP.mkdir(parents=True, exist_ok=True)
 T0 = time.time()
-BYTES = {'tar_stream': 0, 'loose': 0, 'small_json': 0}
+BYTES = {'archive_stream': 0, 'loose': 0, 'small_json': 0}
 
 
 def log(m):
     print(time.strftime('%T'), f'[{UNIT}]', m, flush=True)
 
 
-def rclone(*a, check=True):
+def store_cmd(*a, check=True):
     r = subprocess.run(RC + list(a), capture_output=True, text=True)
     if check and r.returncode != 0:
-        raise RuntimeError('rclone ' + ' '.join(a[:2]) + ': ' + r.stderr[-300:])
+        raise RuntimeError('store client ' + ' '.join(a[:2]) + ': ' + r.stderr[-300:])
     return r.stdout
 
 
@@ -80,16 +80,16 @@ def rank(path):
     return 0 if any(p_ in path for p_ in PREFER) else 1
 
 
-# ---------------------------------------------------------------- locate sources (catalog of phase B + new Drive layout seed=NN)
+# ---------------------------------------------------------------- locate sources (catalogue + listing of the seed folder)
 cat = pd.read_parquet(f'{WORK}/phaseB/pred_files_unified.parquet')
 cat = cat[(cat.task == TASK) & (cat.model_name == MODEL) & (cat.seed == SEED)]
-S3 = os.environ['TEMPO_DRIVE_MODEL_ROOT'].format(task=TASK)   # Drive folder that holds the model runs of the task
+S3 = os.environ['TEMPO_STORE_MODEL_ROOT'].format(task=TASK)   # folder of the store that holds the model runs of the task
 SEEDDIR = f'{S3}/' + args.seed_folder_layout.format(seed=SEED)
-listing = set(l for l in rclone('lsf', f'gdrive:{SEEDDIR}', '-R', '--files-only').splitlines() if l)
+listing = set(l for l in store_cmd('lsf', f'{REMOTE}:{SEEDDIR}', '-R', '--files-only').splitlines() if l)
 by_base = {}
 for l in listing:
     by_base.setdefault(l.rsplit('/', 1)[-1], []).append(l)
-log(f'Drive listing of {SEEDDIR}: {len(listing)} files')
+log(f'listing of {SEEDDIR}: {len(listing)} files')
 
 
 def to_new(old_rel):
@@ -270,9 +270,9 @@ for tar_new, keys in sorted(tar_keys.items(), key=lambda x: -len(x[1])):
     if not todo:
         continue
     t1 = time.time(); n0 = len(got)
-    p = subprocess.Popen(RC + ['cat', f'gdrive:{tar_new}'], stdout=subprocess.PIPE)
+    p = subprocess.Popen(RC + ['cat', f'{REMOTE}:{tar_new}'], stdout=subprocess.PIPE)
     try:
-        with tarfile.open(fileobj=io.BufferedReader(Counting(p.stdout, 'tar_stream'), 1 << 20), mode='r|*') as a:
+        with tarfile.open(fileobj=io.BufferedReader(Counting(p.stdout, 'archive_stream'), 1 << 20), mode='r|*') as a:
             for mem in a:
                 if not mem.isfile() or mem.size == 0:
                     continue
@@ -287,7 +287,7 @@ for tar_new, keys in sorted(tar_keys.items(), key=lambda x: -len(x[1])):
     except Exception as e:
         log(f'tar {tar_new}: {type(e).__name__}: {e}')
     while p.stdout.read(1 << 20):
-        BYTES['tar_stream'] += 0
+        BYTES['archive_stream'] += 0
     p.wait()
     log(f'{Path(tar_new).name}: {len(got) - n0}/{len(todo)} files in {time.time() - t1:.0f}s (cum. {BYTES["tar_stream"] / 1e6:.0f} MB)')
 
@@ -303,7 +303,7 @@ if loose_keys:
         files = list(part.values()) + [x.rsplit('/predictions/', 1)[0] + '/run_manifest.json' for x in part.values() if '/predictions/' in x]
         lst.write_text('\n'.join(sorted(set(files))) + '\n', encoding='utf-8')
         dst = TMP / '_loose'
-        subprocess.run(RC + ['copy', f'gdrive:{SEEDDIR}', str(dst), '--files-from', str(lst), '--transfers', '2', '--retries', '5'], capture_output=True, text=True)
+        subprocess.run(RC + ['copy', f'{REMOTE}:{SEEDDIR}', str(dst), '--files-from', str(lst), '--transfers', '2', '--retries', '5'], capture_output=True, text=True)
         for k, r_ in part.items():
             f = dst / r_
             if f.exists() and f.stat().st_size:
@@ -332,7 +332,7 @@ fdf = pd.DataFrame(FILES)
 def fetch_json(rel_dir, inc):
     d = TMP / '_json' / hashlib.md5(rel_dir.encode()).hexdigest()[:8]
     shutil.rmtree(d, ignore_errors=True)
-    rclone('copy', f'gdrive:{rel_dir}', str(d), '--include', inc, check=False)
+    store_cmd('copy', f'{REMOTE}:{rel_dir}', str(d), '--include', inc, check=False)
     out = {}
     for f in d.rglob('*'):
         if f.is_file():
@@ -347,15 +347,15 @@ def canon_sha(obj):
 
 
 S1, S2 = {}, {}
-s1root = os.environ['TEMPO_DRIVE_S1_ROOT'].format(task=TASK)
+s1root = os.environ['TEMPO_STORE_S1_ROOT'].format(task=TASK)
 for rel, b in fetch_json(s1root, 'run_manifest.json').items():
     m = re.match(r'(W\d)/(V\d+)/', rel)
     if m:
         d = json.loads(b.decode('utf-8'))
         S1[(m.group(1), m.group(2))] = {'manifest_file_sha256': hashlib.sha256(b).hexdigest(), 'canon_sha256': canon_sha(d), 'd': d}
-s2dirs = [x.strip('/') for x in rclone('lsf', f'gdrive:{os.environ["TEMPO_DRIVE_S2_ROOT"].format(task=TASK)}', '--dirs-only', check=False).splitlines() if x.strip('/') == f'provenance_seed{SEED}']
+s2dirs = [x.strip('/') for x in store_cmd('lsf', f'{REMOTE}:{os.environ["TEMPO_STORE_S2_ROOT"].format(task=TASK)}', '--dirs-only', check=False).splitlines() if x.strip('/') == f'provenance_seed{SEED}']
 for sd in s2dirs:
-    for rel, b in fetch_json(f'{os.environ["TEMPO_DRIVE_S2_ROOT"].format(task=TASK)}/{sd}', 'run_manifest.json').items():
+    for rel, b in fetch_json(f'{os.environ["TEMPO_STORE_S2_ROOT"].format(task=TASK)}/{sd}', 'run_manifest.json').items():
         m = re.match(r'(W\d)/(V\d+)/', rel)
         if m:
             S2[(m.group(1), m.group(2))] = json.loads(b.decode('utf-8'))

@@ -1,15 +1,16 @@
 # -*- coding: utf-8 -*-
-"""QA12 (synthetic samples only in TRAIN) at prediction level, plus the VALIDATION/TEST key-disjointness part of QA21, for the CQ seed-42 runs stored as one archive per run on the Drive.
+"""QA12 (synthetic samples only in TRAIN) at prediction level, plus the VALIDATION/TEST key-disjointness part of QA21, for the CQ seed-42 runs stored as one archive per run in the remote store.
 Procedure of qa_pred_audit.py of this folder, adapted to the per-run tar layout of the run folders.
-Streams every run tar from the Drive (read-only, nothing written to disk), checks each VALIDATION/TEST prediction file in memory:
+Streams every run archive from the remote store (read-only, nothing written to disk), checks each VALIDATION/TEST prediction file in memory:
   - eval_split column equals the file split; no null/duplicate enrollment hash; no synthetic-like column name;
   - every enrollment_id_hash is the salted hash of a real enrollment of the same (window, split, phase) (salts are read into memory only, never printed or stored);
   - row count equals the count recorded in run_manifest.json; VALIDATION and TEST keys of one (run, phase) are disjoint;
   - sha256 of the file, compared with the sha256 recorded for the same file in the per-file tables of the earlier check (when given).
-Env: TEMPO_WORK_ROOT, TEMPO_DRIVE_ROOT_ID, TEMPO_QA12_BASE (Drive folder that holds the three run-archive folders), TEMPO_QA12_DIR_RECURRENT, TEMPO_QA12_DIR_MANTIS_W2, TEMPO_QA12_DIR_MANTIS_V0,
+Env: TEMPO_WORK_ROOT, TEMPO_STORE_CMD (command prefix of the remote-store client, including the root of the store), TEMPO_STORE_REMOTE (name of the remote), TEMPO_QA12_BASE (folder that holds the run-archive folders),
+     TEMPO_QA12_DIR_RECURRENT, TEMPO_QA12_DIR_MANTIS_W2, TEMPO_QA12_DIR_MANTIS_V0 (folder names), TEMPO_QA12_PATTERN_RECURRENT, TEMPO_QA12_PATTERN_MANTIS_W2, TEMPO_QA12_PATTERN_MANTIS_V0 (regular expressions of the archive paths; groups: window, pipeline, model),
      TEMPO_SALT_FILES (';'-separated files that hold the salts; read into memory only; not needed with --qa07-only).
 usage: python qa12_runs.py --out OUT_DIR [--earlier-files-dir DIR] [--only recurrent|mantis_w2|mantis_v0] [--qa07-only]"""
-import argparse, hashlib, io, json, os, re, subprocess, sys, tarfile, time
+import argparse, hashlib, io, json, os, re, shlex, subprocess, sys, tarfile, time
 from pathlib import Path
 import numpy as np, pandas as pd, pyarrow.parquet as pq
 
@@ -17,12 +18,12 @@ ap = argparse.ArgumentParser()
 ap.add_argument('--out', required=True); ap.add_argument('--earlier-files-dir', default=None); ap.add_argument('--only', default=None); ap.add_argument('--limit', type=int, default=None); ap.add_argument('--qa07-only', action='store_true')
 a = ap.parse_args()
 WORK = Path(os.environ['TEMPO_WORK_ROOT']).as_posix()
-ROOT_ID = os.environ['TEMPO_DRIVE_ROOT_ID']
-RC = ['rclone', '--drive-root-folder-id', ROOT_ID]
+RC = shlex.split(os.environ['TEMPO_STORE_CMD']); REMOTE = os.environ['TEMPO_STORE_REMOTE']
 OUT = Path(a.out); OUT.mkdir(parents=True, exist_ok=True)
 B = os.environ['TEMPO_QA12_BASE']
-# folders of the run archives of the three groups (names are read from the environment; no default is built in)
+# folders and archive-path patterns of the three groups (read from the environment; no default is built in)
 GROUP_DIRS = {k: os.environ[v] for k, v in (('recurrent', 'TEMPO_QA12_DIR_RECURRENT'), ('mantis_w2', 'TEMPO_QA12_DIR_MANTIS_W2'), ('mantis_v0', 'TEMPO_QA12_DIR_MANTIS_V0'))}
+PAT = {k: os.environ[v] for k, v in (('recurrent', 'TEMPO_QA12_PATTERN_RECURRENT'), ('mantis_w2', 'TEMPO_QA12_PATTERN_MANTIS_W2'), ('mantis_v0', 'TEMPO_QA12_PATTERN_MANTIS_V0'))}
 CLASSES = ['c0', 'c1', 'c2']; TOL = 1e-4
 SALTS = [x for x in os.environ.get('TEMPO_SALT_FILES', '').split(';') if x]   # files that hold the salts; values are read into memory only
 SYN_NAME = re.compile(r'synth|smote|augment|generated|is_syn|ledger', re.I)
@@ -69,18 +70,18 @@ def rcl(*args):
 # ---- the tar list
 items = []
 if a.only in (None, 'recurrent'):
-    for l in rcl('lsf', '-R', f'gdrive:{B}/{GROUP_DIRS["recurrent"]}', '--files-only').stdout.splitlines():
-        m = re.fullmatch(r'CQ/(W\d)/(V\d+)/([A-Z]+)/seed=42/run\.tar\.gz', l)
+    for l in rcl('lsf', '-R', f'{REMOTE}:{B}/{GROUP_DIRS["recurrent"]}', '--files-only').stdout.splitlines():
+        m = re.fullmatch(PAT['recurrent'], l)
         if m:
             items.append(dict(group='recurrent', path=f'{B}/{GROUP_DIRS["recurrent"]}/{l}', window=m[1], pipeline=m[2], model=m[3]))
 if a.only in (None, 'mantis_w2'):
-    for l in rcl('lsf', f'gdrive:{B}/{GROUP_DIRS["mantis_w2"]}', '--files-only').stdout.splitlines():
-        m = re.fullmatch(r'mantis_cq_(W\d)_(V\d+)_seed42_rerun\.tar\.gz', l)
+    for l in rcl('lsf', f'{REMOTE}:{B}/{GROUP_DIRS["mantis_w2"]}', '--files-only').stdout.splitlines():
+        m = re.fullmatch(PAT['mantis_w2'], l)
         if m:
             items.append(dict(group='mantis_w2', path=f'{B}/{GROUP_DIRS["mantis_w2"]}/{l}', window=m[1], pipeline=m[2], model='MANTIS_V2'))
 if a.only in (None, 'mantis_v0'):
-    for l in rcl('lsf', f'gdrive:{B}/{GROUP_DIRS["mantis_v0"]}', '--files-only').stdout.splitlines():
-        m = re.fullmatch(r'mantis_cq_V0_(W\d)_seed42_rerun\.tar\.gz', l)
+    for l in rcl('lsf', f'{REMOTE}:{B}/{GROUP_DIRS["mantis_v0"]}', '--files-only').stdout.splitlines():
+        m = re.fullmatch(PAT['mantis_v0'], l)
         if m:
             items.append(dict(group='mantis_v0', path=f'{B}/{GROUP_DIRS["mantis_v0"]}/{l}', window=m[1], pipeline='V0', model='MANTIS_V2'))
 items.sort(key=lambda x: (x['group'], x['model'], x['window'], int(x['pipeline'][1:])))
@@ -107,7 +108,7 @@ for it in items:
     if (it['model'], it['window'], it['pipeline']) in done:
         continue
     t0 = time.time(); w, v, model = it['window'], it['pipeline'], it['model']
-    p = subprocess.Popen(RC + ['cat', f'gdrive:{it["path"]}'], stdout=subprocess.PIPE)
+    p = subprocess.Popen(RC + ['cat', f'{REMOTE}:{it["path"]}'], stdout=subprocess.PIPE)
     manifest, keys, n_ok = None, {}, 0
     rows = []
     try:

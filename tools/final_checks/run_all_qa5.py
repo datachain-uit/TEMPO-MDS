@@ -1,6 +1,6 @@
-"""Launch qa_pred_audit.py for all 36 units (2 at a time = the rclone limit of 2 concurrent transfers), skipping units whose evidence json already exists, then aggregate.
+"""Launch qa_pred_audit.py for all 36 units (2 at a time = the limit of 2 concurrent transfers of the store), skipping units whose evidence json already exists, then aggregate.
 usage:  python run_all_qa5.py --out OUT_DIR [--units LO:PATCHTST:43 ...] [--parallel 2] [--aggregate-only]
-env:    TEMPO_REPO_ROOT, TEMPO_WORK_ROOT (+ TEMP/TMP on a drive with space)
+env:    TEMPO_REPO_ROOT, TEMPO_WORK_ROOT (+ TEMP/TMP on a volume with space)
 """
 import argparse
 import json

@@ -1,19 +1,20 @@
 # -*- coding: utf-8 -*-
 """QA21 conditions 3, 4 and 5 (conditions 1 and 2: qa21_keys_labels.py).
-Condition 3: preprocessor fitted on TRAIN only. Condition 4: no cell of an unavailable (future) phase filled. Both read from the S1 imputation manifests on the Drive
+Condition 3: preprocessor fitted on TRAIN only. Condition 4: no cell of an unavailable (future) phase filled. Both read from the S1 imputation manifests in the remote store
 (15 states per task) and applied to every run through the run -> S1-state link recorded in the per-run tables of the earlier check (task, window, pipeline).
 Condition 5: imputer_predictors contain no is_label_proxy = 1 feature. The predictor lists come from fitted_pipeline.joblib of the 12 S1 states with a multivariate imputer;
-the file is content-addressed: the sha256 stored on the Drive (sha256.json) is compared with the sha256 of the file that was read for the stored list; when equal, the stored list is evaluated.
+the file is content-addressed: the sha256 stored in the remote store (sha256.json) is compared with the sha256 of the file that was read for the stored list; when equal, the stored list is evaluated.
 Dictionary of the run: ruling 21 (eight behavioural prefix bases of CQ) and ruling 67 (per-phase coverage families are observed behaviour up to the cutoff);
 names are matched with the registered phase-variant rule (suffix _P1.._P4 stripped). Thresholds and scope are those of the registered check.
-Env: TEMPO_DRIVE_ROOT_ID, TEMPO_DRIVE_S1_TEMPLATE (Drive path of the sha256.json of a fitted preprocessor, with {task}, {window}, {pipeline}, {attempt}). usage: python qa21_conditions.py --s1 DIR --links DIR --out DIR"""
+Env: TEMPO_STORE_CMD, TEMPO_STORE_REMOTE (remote-store client, see qa12_runs.py), TEMPO_STORE_S1_TEMPLATE (path of the sha256.json of a fitted preprocessor, with {task}, {window}, {pipeline}, {attempt}). usage: python qa21_conditions.py --s1 DIR --links DIR --out DIR"""
 import argparse, glob, json, os, re, subprocess
 from pathlib import Path
 import pandas as pd
 
 ap = argparse.ArgumentParser(); ap.add_argument('--s1', required=True); ap.add_argument('--links', required=True); ap.add_argument('--out', required=True)
 a = ap.parse_args(); OUT = Path(a.out); OUT.mkdir(parents=True, exist_ok=True)
-RC = ['rclone', '--drive-root-folder-id', os.environ['TEMPO_DRIVE_ROOT_ID']]
+import shlex
+RC = shlex.split(os.environ['TEMPO_STORE_CMD']); REMOTE = os.environ['TEMPO_STORE_REMOTE']
 LO_CANON = {'performance_score', 'video_weight', 'assignment_weight', 'exam_weight', 'course_weight_total', 'watched_videos', 'video_counts', 'watch_percent', 'video_catalog_coverage',
             'assignment_problem_catalog_count', 'exam_problem_catalog_count', 'assignment_best_correct_sum', 'exam_best_correct_sum', 'assignment_ratio_catalog', 'exam_ratio_catalog',
             'problem_catalog_coverage', 'problem_score_catalog_coverage', 'tempo_legacy_unclipped_score', 'tempo_legacy_score_clipped'}
@@ -56,20 +57,24 @@ print(summ)
 
 # ---- condition 5
 L = pd.read_csv(f'{a.links}/qa21_c_predictor_list_long.csv'); S = pd.read_csv(f'{a.links}/qa21_c_imputer_predictors_by_state.csv')
-rows = []
+rows, PRED = [], []
 for r in S.itertuples():
     rel = glob.glob(f'{a.s1}/{r.task}/{r.window}/{r.pipeline}/attempt_id=*/run_manifest.json')[0].replace('\\', '/')
     attempt = rel.split('/')[-2]
-    base = os.environ['TEMPO_DRIVE_S1_TEMPLATE'].format(task=r.task, window=r.window, pipeline=r.pipeline, attempt=attempt)   # path of fitted_preprocessors/sha256.json
-    out = subprocess.run(RC + ['cat', f'gdrive:{base}'], capture_output=True, text=True)
-    drive_sha = json.loads(out.stdout)['fitted_pipeline.joblib'].split(':')[-1] if out.returncode == 0 else None
+    base = os.environ['TEMPO_STORE_S1_TEMPLATE'].format(task=r.task, window=r.window, pipeline=r.pipeline, attempt=attempt)   # path of fitted_preprocessors/sha256.json
+    out = subprocess.run(RC + ['cat', f'{REMOTE}:{base}'], capture_output=True, text=True)
+    stored_sha = json.loads(out.stdout)['fitted_pipeline.joblib'].split(':')[-1] if out.returncode == 0 else None
     preds = L[(L.task == r.task) & (L.window == r.window) & (L.pipeline == r.pipeline)].predictor.tolist()
     if r.task == 'LO':
         main_hits = sorted({p for p in preds if p in LO_CANON})
     else:
         main_hits = sorted({p for p in preds if any(re.search(x, p.lower()) for x in CQ_AUDIT) and p not in CQ_EXEMPT_8})
     hits = sorted(set(main_hits) - COVERAGE67[r.task])
-    rows.append(dict(task=r.task, window_id=r.window, pipeline_id=r.pipeline, n_predictors_base=len(preds), joblib_sha256_now_on_drive=drive_sha, joblib_sha256_read=r.joblib_sha256,
-                     joblib_unchanged=(drive_sha == r.joblib_sha256), proxy_names=';'.join(hits), n_proxy=len(hits), predictor_list_sha256=r.predictor_list_sha256))
+    for p in preds:   # predictor-level record: flag under the dictionary of the run and the ruling that exempts a name matched by the proxy rule
+        PRED.append(dict(task=r.task, window_id=r.window, pipeline_id=r.pipeline, predictor=p, is_label_proxy=int(p in hits),
+                         exemption=('ruling 21' if (r.task == 'CQ' and p in CQ_EXEMPT_8) else 'ruling 67' if p in COVERAGE67[r.task] else '')))
+    rows.append(dict(task=r.task, window_id=r.window, pipeline_id=r.pipeline, n_predictors_base=len(preds), predictor_file_sha256_stored=stored_sha, predictor_file_sha256_read=r.joblib_sha256,
+                     predictor_file_unchanged=(stored_sha == r.joblib_sha256), proxy_names=';'.join(hits), n_proxy=len(hits), predictor_list_sha256=r.predictor_list_sha256))
 C5 = pd.DataFrame(rows); C5.to_csv(OUT / 'qa21_cond5_imputer_predictors_by_state.csv', index=False)
-print(C5[['task', 'window_id', 'pipeline_id', 'joblib_unchanged', 'n_proxy']].to_string())
+pd.DataFrame(PRED).to_csv(OUT / 'qa21_cond5_predictors_by_state.csv', index=False)
+print(C5[['task', 'window_id', 'pipeline_id', 'predictor_file_unchanged', 'n_proxy']].to_string())
