@@ -285,15 +285,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     r.add_argument("--digest-only", action="store_true",
                    help="0.3.0: print the configuration and its sha256 and exit; no table is read (--meta and --out are not opened)")
     r.set_defaults(func=cmd_run)
-    n = sub.add_parser("negative-control", help="0.3.1: re-run the negative control alone on the folds and hyper-parameters of a delivered run")
+    n = sub.add_parser("negative-control", help="0.3.1: run the negative control alone on the folds and hyper-parameters of a delivered run")
     n.add_argument("--meta", required=True, help="seed-aggregated meta-dataset table the delivered run read (parquet or csv)")
     n.add_argument("--run-dir", required=True, help="directory of the delivered run (mm_config.json, mm_run_registry.parquet, mm_negative_control.parquet)")
-    n.add_argument("--out", required=True, help="output directory (mm_negative_control_r2.parquet/.csv, negative_control_r2_summary.json)")
+    n.add_argument("--out", required=True, help="output directory (mm_negative_control_check.parquet/.csv, negative_control_check_summary.json)")
     n.add_argument("--expect-digest", metavar="SHA256", help="refuse to run unless the configuration of the run directory has this digest")
     n.add_argument("--tol", type=float, default=1e-10, help="largest admitted difference between a replay (delivered control, model of record) and the delivered table")
     n.add_argument("--permutations", type=int, default=0, metavar="K",
                    help="0 (default): the registered control only. K > 0: also write the LABELLED EXPLORATORY table of K permutations, "
-                        "each fitted with every learner seed of the configuration (mm_negative_control_r2_permutations)")
+                        "each fitted with every learner seed of the configuration (mm_negative_control_permutations)")
     n.add_argument("--progress", action="store_true", help="one line per fold on stdout")
     n.set_defaults(func=cmd_negative_control)
     v = sub.add_parser("verify-bootstrap", help="0.3.1: recompute the paired bootstrap rows of H1-H4 from a delivered run and compare with its mm_hypotheses")

@@ -101,7 +101,7 @@ def test_registry_records_the_package_version_and_cost_basis(synthetic_small, tm
                      negative_control=False, energy_measured_types=WITH_EST, bootstrap_b=50)
     r = E.run_experiment(agg, cfg, tmp_path / "mm")
     reg = r["mm_run_registry"]
-    assert reg["metamodel_version"].str.startswith("0.3.1").all() and set(reg["cost_basis_rule"]) == {"ALL_PLANNED_SEEDS"}
+    assert reg["metamodel_version"].str.startswith("0.3.2").all() and set(reg["cost_basis_rule"]) == {"ALL_PLANNED_SEEDS"}
     cb = r["mm_cost_basis"]
     assert set(cb[cb.task == "CQ"]["cost_basis"]) == {"ENERGY"} and (tmp_path / "mm" / "mm_cost_basis.csv").exists()
     rec = r["mm_recommendations"]

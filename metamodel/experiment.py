@@ -417,9 +417,11 @@ def negative_control_only(meta: pd.DataFrame, run_dir: Path, out_dir: Path, *, e
     learner seed, 0): the replay of the control as the delivering package computed it, and the dtype-preserving control. The model of
     record is fitted again as well (stored hyper-parameters, the learner seeds of the configuration). Both replays must equal the
     delivered table within ``tol``; if one does not, the environment is not the one of the run and the fold is marked NOT_COMPARABLE.
-    Writes mm_negative_control_r2.parquet / .csv and negative_control_r2_summary.json to ``out_dir``.
+    Writes mm_negative_control_check.parquet / .csv and negative_control_check_summary.json to ``out_dir``. For a run written by
+    version 0.3.1 or later the delivered control is the dtype-preserving one: the former assignment is then not fitted and its two
+    columns are not written (0.3.2).
 
-    ``permutations = K > 0`` adds a LABELLED EXPLORATORY table, mm_negative_control_r2_permutations: for the permutation seeds
+    ``permutations = K > 0`` adds a LABELLED EXPLORATORY table, mm_negative_control_permutations: for the permutation seeds
     0..K-1 the dtype-preserving control is fitted with every learner seed of the configuration and scored as the model of record is
     (mean score over the learner seeds). That comparison is symmetric in the number of learner seeds, which the registered control
     is not (one seed against the mean of the seeds). It is not the registered control and never changes the flags of the first table.
@@ -460,9 +462,10 @@ def negative_control_only(meta: pd.DataFrame, run_dir: Path, out_dir: Path, *, e
                 rows.append({**base, "status": "SKIPPED: the L3-FS3 cell of the delivered run is not OK"})
                 continue
             params = json.loads(r["best_params"])
-            legacy = _negative_control(train, test, names, cfg, params, fold.drop_task, preserve_dtype=False)
             kept = _negative_control(train, test, names, cfg, params, fold.drop_task, preserve_dtype=True)
-            replay = legacy if delivered_mode == C.NEG_CONTROL_LEGACY_BLOCK else kept
+            legacy = (_negative_control(train, test, names, cfg, params, fold.drop_task, preserve_dtype=False)
+                      if delivered_mode == C.NEG_CONTROL_LEGACY_BLOCK else None)    # 0.3.2: fitted for a delivery up to 0.3.0 only
+            replay = legacy if legacy is not None else kept
             replay_diff = abs(float(replay["mean_regret_permuted"]) - float(d["mean_regret_permuted"]))
             model = float(d["mean_regret_model"])
             model_replay = _l3_fs3_ensemble(train, test, names, cfg, params, fold.drop_task)
@@ -487,7 +490,8 @@ def negative_control_only(meta: pd.DataFrame, run_dir: Path, out_dir: Path, *, e
                          "delivered_mean_regret_permuted": float(d["mean_regret_permuted"]), "delivered_MQ08_pass": bool(d["MQ08_pass"]),
                          "delivered_control_permutation": delivered_mode, "replay_mean_regret_permuted": float(replay["mean_regret_permuted"]),
                          "replay_abs_diff": replay_diff,
-                         "legacy_control_n_features": legacy["control_n_features"], "legacy_state_columns_with_changed_dtype": legacy["control_state_columns_with_changed_dtype"],
+                         **({"legacy_control_n_features": legacy["control_n_features"],
+                             "legacy_state_columns_with_changed_dtype": legacy["control_state_columns_with_changed_dtype"]} if legacy is not None else {}),
                          "mean_regret_permuted": float(kept["mean_regret_permuted"]), "harm_rate_permuted": float(kept["harm_rate_permuted"]),
                          "control_n_features": kept["control_n_features"], "control_state_columns_with_changed_dtype": kept["control_state_columns_with_changed_dtype"],
                          "control_permutation": kept["control_permutation"],
@@ -521,12 +525,12 @@ def negative_control_only(meta: pd.DataFrame, run_dir: Path, out_dir: Path, *, e
                                                "per_fold": per_fold}
     if write:
         out_dir.mkdir(parents=True, exist_ok=True)
-        table.to_parquet(out_dir / "mm_negative_control_r2.parquet", index=False)
-        table.to_csv(out_dir / "mm_negative_control_r2.csv", index=False)
+        table.to_parquet(out_dir / "mm_negative_control_check.parquet", index=False)
+        table.to_csv(out_dir / "mm_negative_control_check.csv", index=False)
         if len(perm_table):
-            perm_table.to_parquet(out_dir / "mm_negative_control_r2_permutations.parquet", index=False)
-            perm_table.to_csv(out_dir / "mm_negative_control_r2_permutations.csv", index=False)
-        (out_dir / "negative_control_r2_summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
+            perm_table.to_parquet(out_dir / "mm_negative_control_permutations.parquet", index=False)
+            perm_table.to_csv(out_dir / "mm_negative_control_permutations.csv", index=False)
+        (out_dir / "negative_control_check_summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
     return {"table": table, "permutations": perm_table, "summary": summary}
 
 
