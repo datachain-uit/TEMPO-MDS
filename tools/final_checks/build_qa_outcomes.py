@@ -96,7 +96,10 @@ if C.get('units_dir'):
     M[keep].to_csv(E / 'qa12_prediction_files_other_cells_read.csv', index=False)
     n_new = len(M); ok12n = int(M.qa12_file_ok.sum()); ok07n = int(M.qa07_file_ok.sum()); eq = int(M.sha256_equals_earlier_table.sum()); has = int(M.earlier_table_has_file.sum())
     n_all = n_read + n_new; full = (n_all == total)
-    vt2 = M[M.qa21p1_val_test_overlap.notna()]
+    vt = F[F.qa21p1_val_test_overlap.notna()]      # pairs of the files read earlier (221 runs)
+    vt2 = M[M.qa21p1_val_test_overlap.notna()]     # pairs of the files read now (other runs): disjoint from the first set
+    assert not M.unit.isin(['CQ_RNN_seed42', 'CQ_LSTM_seed42', 'CQ_GRU_seed42', 'CQ_BILSTM_seed42']).any() and not ((M.unit == 'CQ_MANTIS_V2_seed42') & (M.window_id == 'W2')).any()
+    assert M.duplicated(key).sum() == 0
     scope = (f'Scope: {total} prediction files of 1,836 runs (8 each); {n_read} files of 221 runs and {n_new} files of the other 1,615 runs were read from the stored files; files expected {total}, read {n_all}. '
              f'Of the {n_new} files read, {eq} have the sha256 of the file of the earlier per-file table ({has} files have a recorded sha256 there; {has - eq} differ; {n_new - has} not in the table).')
     f12 = ok12 + ok12n; f07 = ok07 + ok07n; keys_note = f'VALIDATION and TEST keys of one run and phase disjoint ({int(vt.qa21p1_val_test_overlap.sum()) + int(vt2.qa21p1_val_test_overlap.sum())} shared keys over {len(vt) + len(vt2)} pairs).'
