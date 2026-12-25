@@ -340,7 +340,8 @@ mm = pd.read_csv(C['qa13_mantis']); mm['pass'] = mm.run_pass.astype(str) == 'Tru
 rd = rec.drop(columns=['pass']).copy()
 rd['n_members_seen_before_predictions'] = rd.members_seen_before_predictions.map(lambda x: 0 if pd.isna(x) else len(str(x).split(';')))
 rd = rd.drop(columns=['members_seen_before_predictions'])
-rd['reference_source'] = rd.reference_source.astype(str).map(lambda x: 'stored table of the runs (best_epoch of the run manifest)' if re.search(r'\.csv', x) else x)
+for c_ in ('reference_source', 'best_epoch_reference'):   # text that names a table file is replaced by a neutral description of the reference
+    rd[c_] = rd[c_].map(lambda x: 'stored table of the runs (best_epoch of the run manifest)' if isinstance(x, str) and re.search(r'\.csv', x) else x)
 put_df(rd, 'qa13_recurrent_runs_detail.csv', sha(SRC13), f'{len(rec)} rows of the stored evidence file; scope label renamed; the list of archive member names replaced by its count; reference_source text neutral')
 md = mm.drop(columns=['pass']).copy(); md['backbone_pin_sha256'] = [hashlib.sha256(x.encode()).hexdigest() for x in md.backbone_pin]; md = md.drop(columns=['backbone_pin'])
 put_df(md, 'qa13_mantis_runs_detail.csv', sha(C['qa13_mantis']), 'stored evidence file of the 17 MantisV2 runs; the backbone pin text (model description, folder path, date) replaced by its sha256')
