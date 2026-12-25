@@ -1,0 +1,71 @@
+{
+ "release_id": "CQ_LO_full_F1F2F3_seeds42_43_44_5subgroups_v1_0",
+ "common_options": "--protocols E1-A E1-B E2 E3 --learners L1 L2 L3 L4 --extra-learners L5 L6 --n-trials 50 --learner-seeds 5",
+ "command": "python -m metamodel.cli run --meta <table>/meta_dataset_seed_agg.parquet --out <dir>/<name> --release-id CQ_LO_full_F1F2F3_seeds42_43_44_5subgroups_v1_0 --protocols E1-A E1-B E2 E3 --learners L1 L2 L3 L4 --extra-learners L5 L6 --n-trials 50 --learner-seeds 5 <flags> --expect-digest <mm_config_sha256> --progress",
+ "runs": [
+  {
+   "name": "full_main_cal_time",
+   "role": "main configuration: calibrated composite objective, cost basis time",
+   "flags": "--design full",
+   "mm_config_sha256": "ce6c248906e6adefbd09ae9c2a9c38d681b7d9098c2f27072421219b619c139b"
+  },
+  {
+   "name": "full_sens_v1",
+   "role": "objective: composite without the calibration component",
+   "flags": "--design full --objective META_PRIMARY_M3_V1",
+   "mm_config_sha256": "4a9b077a7449c97e3158ee92ade0aa3505ef13aba831769a96084586344cf998"
+  },
+  {
+   "name": "full_sens_energy",
+   "role": "energy estimates accepted for the cost basis",
+   "flags": "--design full --accept-energy-estimates",
+   "mm_config_sha256": "5a2b81c84c57ba6cc735ccff84b149ad763ca2dccbc2a177b4f10137903dee16"
+  },
+  {
+   "name": "full_sens_conservative",
+   "role": "conservative recommendation rule",
+   "flags": "--design full --conservative",
+   "mm_config_sha256": "21392c9f322644a6f880b7ecccf1de446ad556c563559cf0bd18159418077f9a"
+  },
+  {
+   "name": "full_obj_perf",
+   "role": "objective: performance axis",
+   "flags": "--design full --objective PAPER_PERF_AXIS",
+   "mm_config_sha256": "4cf7bc1df10b7410e7e397fd82cf92ab4532168b8f9ada5490c69567b4f2d378"
+  },
+  {
+   "name": "full_obj_macrof1",
+   "role": "objective: Macro-F1",
+   "flags": "--design full --objective SECONDARY_MACRO_F1",
+   "mm_config_sha256": "e8d2f7c5be68a8a86dc0cc8dedfc3dac0328ac911b68742bc84f5dcda1c728f4"
+  },
+  {
+   "name": "var_all_only_main",
+   "role": "labelled variant: training on the rows of the whole population only",
+   "flags": "--design full --training-subgroups all-only",
+   "mm_config_sha256": "30240c1520aaa802e325026735b793a6453359e0895e0261a9c4d226dc6da5da"
+  },
+  {
+   "name": "var_task_pooled_main",
+   "role": "labelled variant: folds pooled over the two tasks",
+   "flags": "--design full --e1-scope pooled",
+   "mm_config_sha256": "93a3259d90f36533ade85b95e76571a8051bf3bd10ae0f4fba704c983fc86014"
+  },
+  {
+   "name": "var_all_rows_baselines_main",
+   "role": "labelled variant: baselines and inner selection on every training row",
+   "flags": "--design full --baseline-scope all-rows",
+   "mm_config_sha256": "fed730d240fbfd381196c839b836d7bad8bba43d41ad66a3f0f1c6735ddd8dd7"
+  },
+  {
+   "name": "var_drop_small_main",
+   "role": "labelled variant: rows of small subgroups kept out of the fits",
+   "flags": "--design full --small-subgroups drop-from-training",
+   "mm_config_sha256": "c7b02acceed36e5f1f3dd0c96f894ff72415a66ec9c1fa923611b6a21a1f10dd"
+  }
+ ],
+ "computed_with": {
+  "metamodel_version": "0.3.2",
+  "no_table_read": true
+ }
+}
