@@ -67,7 +67,7 @@ Recorded durations of the original runs: see `progress.log` in the results of ph
 
 ## Negative control (MQ08) and bootstrap check
 
-`run_negative_control.py` (repository root, next to `metamodel/` and `tempo_fix/`) re-runs only the negative control of the ten configurations (dtype-preserving permutation; the `negative-control` command of the analysis package writes the files `mm_negative_control_check` and `mm_negative_control_permutations`), checks the bootstrap rows (`verify-bootstrap`) and recomputes the two labelled post hoc tables (`checks/post_hoc_h7_cost_r34b.py`; `checks/post_hoc_reference_writing_side/` holds the four reference tables of the writing side):
+`run_negative_control.py` (repository root, next to `metamodel/` and `tempo_fix/`) runs only the negative control of the ten configurations (dtype-preserving permutation; the `negative-control` command of the analysis package writes the files `mm_negative_control_check` and `mm_negative_control_permutations`), checks the bootstrap rows (`verify-bootstrap`) and recomputes the two labelled post hoc tables (`checks/post_hoc_h7_cost_r34b.py`; `checks/post_hoc_reference_writing_side/` holds the four reference tables of the writing side):
 
 ```
 python run_negative_control.py all   --runs <results of phase C> --release <release folder> --out <out>
