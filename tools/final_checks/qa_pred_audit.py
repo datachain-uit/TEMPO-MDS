@@ -6,7 +6,8 @@ The prediction files are never written to disk when they come from a tar (rclone
 Loose files are copied to --tmp, checked and deleted. Salts are only read into memory (to test that every prediction hash is a real enrollment), never printed or stored.
 
 usage:  python qa_pred_audit.py LO PATCHTST 43 --out OUT_DIR [--tmp TMP_DIR] [--only-tar NAME] [--no-population]
-env:    TEMPO_REPO_ROOT, TEMPO_WORK_ROOT  (as the phase-B tools)
+env:    TEMPO_REPO_ROOT, TEMPO_WORK_ROOT, TEMPO_DRIVE_ROOT_ID, TEMPO_DRIVE_MODEL_ROOT, TEMPO_DRIVE_S1_ROOT, TEMPO_DRIVE_S2_ROOT ('{task}' is replaced), TEMPO_SALT_FILES,
+        TEMPO_SOURCE_PREFER, TEMPO_SOURCE_DENY, TEMPO_TRUNCATED_ARCHIVES (';'-separated lists)
 output: OUT_DIR/<UNIT>_qa_files.csv   one row per prediction file (QA07, QA12 and QA21-part1 columns)
         OUT_DIR/<UNIT>_qa_runs.csv    one row per run (QA13, QA11, QA21 parts, links to S1/S2 manifests)
         OUT_DIR/<UNIT>_qa_evidence.json   counts, verdict per check, timing, bytes downloaded
@@ -34,12 +35,11 @@ ROOT_ID = (os.environ.get('TEMPO_DRIVE_ROOT_ID') or sys.exit('set TEMPO_DRIVE_RO
 RC = ['rclone', '--drive-root-folder-id', ROOT_ID]
 TOL = 1e-4
 CLASSES = ['c0', 'c1', 'c2']
-SALTS = [f'{REPO}/CQ/resuilt/private/.vastai_cq_prediction_salt', f'{REPO}/CQ/resuilt/private/.cq_matched_replay_prediction_salt', f'{REPO}/downloads/private/cq_patchtst_prediction_salt',
-         f'{REPO}/downloads/private/lo_grid_prediction_salt', f'{REPO}/downloads/private/lo_replay_protocol27_prediction_salt', f'{REPO}/LO/resuilt/lo_static_ablation_20261019/.ablation_prediction_salt']
-# source ranking copied from tools/subgroups_phaseB/run_unit.py (official packages first, pilots/replays/ablations last)
-PREFER = ['primary/release=LO_STATIC_V2', 'primary/family=PATCHTST', 'cq_recurrent_batch2048_seed42', 'cq_lstm_batch2048_full', 'cq_rnn_historical_layout_batch2048', 'mantis_v2_seed', 'staging_incoming']
-DENY = ['pilot', 'determinism', 'replay', 'ablation', '/vastai/', 'vastai_runs', 'matched_historical', 'baseline_drive', 'nvml_historical', 'cohort_audit', 'host_backups']
-TRUNCATED_TARS = {'lo_patchtst_seed44_V2_host40077.tar', 'LO_static_v2_BILSTM.tar'}
+SALTS = [x for x in os.environ.get('TEMPO_SALT_FILES', '').split(';') if x]   # files that hold the salts (read into memory only)
+# source ranking and truncated archives: lists of path fragments / file names given by the environment (';'-separated); empty by default
+PREFER = [x for x in os.environ.get('TEMPO_SOURCE_PREFER', '').split(';') if x]
+DENY = [x for x in os.environ.get('TEMPO_SOURCE_DENY', '').split(';') if x]
+TRUNCATED_TARS = set(x for x in os.environ.get('TEMPO_TRUNCATED_ARCHIVES', '').split(';') if x)
 # 19 canonical LO label-proxy fields of LO/registries.py::LO_PROXY_CONTRACT (every _P1.._P4 variant is also a proxy); CQ has no flat list (feature dictionary needed) -> part 5 not evaluated for CQ
 LO_PROXY = {'performance_score', 'video_weight', 'assignment_weight', 'exam_weight', 'course_weight_total', 'watched_videos', 'video_counts', 'watch_percent', 'video_catalog_coverage',
             'assignment_problem_catalog_count', 'exam_problem_catalog_count', 'assignment_best_correct_sum', 'exam_best_correct_sum', 'assignment_ratio_catalog', 'exam_ratio_catalog',
@@ -52,7 +52,7 @@ ap.add_argument('--out', required=True)
 ap.add_argument('--tmp', default=None)
 ap.add_argument('--only-tar', default=None, help='process only the tar whose basename equals this (smoke test / partial run)')
 ap.add_argument('--no-population', action='store_true', help='skip the salted hash check against the real enrollment population (QA12 part c)')
-ap.add_argument('--seed-folder-layout', default='seed={seed}', help='folder under S3_model holding the unit (Drive layout of 2026-11-26)')
+ap.add_argument('--seed-folder-layout', default='seed={seed}', help='folder under the model root holding the unit')
 args = ap.parse_args()
 TASK, MODEL, SEED = args.task, args.model, args.seed
 UNIT = f'{TASK}_{MODEL}_seed{SEED}'
@@ -83,7 +83,7 @@ def rank(path):
 # ---------------------------------------------------------------- locate sources (catalog of phase B + new Drive layout seed=NN)
 cat = pd.read_parquet(f'{WORK}/phaseB/pred_files_unified.parquet')
 cat = cat[(cat.task == TASK) & (cat.model_name == MODEL) & (cat.seed == SEED)]
-S3 = f'{TASK}/L1_runs/S3_model'
+S3 = os.environ['TEMPO_DRIVE_MODEL_ROOT'].format(task=TASK)   # Drive folder that holds the model runs of the task
 SEEDDIR = f'{S3}/' + args.seed_folder_layout.format(seed=SEED)
 listing = set(l for l in rclone('lsf', f'gdrive:{SEEDDIR}', '-R', '--files-only').splitlines() if l)
 by_base = {}
@@ -347,15 +347,15 @@ def canon_sha(obj):
 
 
 S1, S2 = {}, {}
-s1root = f'{TASK}/L1_runs/S1_imputation/complete_seed20260922'
+s1root = os.environ['TEMPO_DRIVE_S1_ROOT'].format(task=TASK)
 for rel, b in fetch_json(s1root, 'run_manifest.json').items():
     m = re.match(r'(W\d)/(V\d+)/', rel)
     if m:
         d = json.loads(b.decode('utf-8'))
         S1[(m.group(1), m.group(2))] = {'manifest_file_sha256': hashlib.sha256(b).hexdigest(), 'canon_sha256': canon_sha(d), 'd': d}
-s2dirs = [x.strip('/') for x in rclone('lsf', f'gdrive:{TASK}/L1_runs/S2_augmentation', '--dirs-only', check=False).splitlines() if x.strip('/') == f'provenance_seed{SEED}']
+s2dirs = [x.strip('/') for x in rclone('lsf', f'gdrive:{os.environ["TEMPO_DRIVE_S2_ROOT"].format(task=TASK)}', '--dirs-only', check=False).splitlines() if x.strip('/') == f'provenance_seed{SEED}']
 for sd in s2dirs:
-    for rel, b in fetch_json(f'{TASK}/L1_runs/S2_augmentation/{sd}', 'run_manifest.json').items():
+    for rel, b in fetch_json(f'{os.environ["TEMPO_DRIVE_S2_ROOT"].format(task=TASK)}/{sd}', 'run_manifest.json').items():
         m = re.match(r'(W\d)/(V\d+)/', rel)
         if m:
             S2[(m.group(1), m.group(2))] = json.loads(b.decode('utf-8'))

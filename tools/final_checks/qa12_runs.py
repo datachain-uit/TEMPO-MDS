@@ -6,30 +6,28 @@ Streams every run tar from the Drive (read-only, nothing written to disk), check
   - every enrollment_id_hash is the salted hash of a real enrollment of the same (window, split, phase) (salts are read into memory only, never printed or stored);
   - row count equals the count recorded in run_manifest.json; VALIDATION and TEST keys of one (run, phase) are disjoint;
   - sha256 of the file, compared with the sha256 recorded for the same file in the per-file tables of the earlier check (when given).
-Env: TEMPO_REPO_ROOT, TEMPO_WORK_ROOT, TEMPO_DRIVE_ROOT_ID, TEMPO_EXTRA_SALT_FILES (optional, ';'-separated).
-usage: python qa12_runs.py --out OUT_DIR --earlier-files-dir DIR [--only recurrent|mantis_w2|mantis_v0]"""
+Env: TEMPO_WORK_ROOT, TEMPO_DRIVE_ROOT_ID, TEMPO_QA12_BASE (Drive folder that holds the three run-archive folders), TEMPO_QA12_DIR_RECURRENT, TEMPO_QA12_DIR_MANTIS_W2, TEMPO_QA12_DIR_MANTIS_V0,
+     TEMPO_SALT_FILES (';'-separated files that hold the salts; read into memory only; not needed with --qa07-only).
+usage: python qa12_runs.py --out OUT_DIR [--earlier-files-dir DIR] [--only recurrent|mantis_w2|mantis_v0] [--qa07-only]"""
 import argparse, hashlib, io, json, os, re, subprocess, sys, tarfile, time
 from pathlib import Path
 import numpy as np, pandas as pd, pyarrow.parquet as pq
 
 ap = argparse.ArgumentParser()
-ap.add_argument('--out', required=True); ap.add_argument('--earlier-files-dir', default=None); ap.add_argument('--only', default=None); ap.add_argument('--limit', type=int, default=None)
+ap.add_argument('--out', required=True); ap.add_argument('--earlier-files-dir', default=None); ap.add_argument('--only', default=None); ap.add_argument('--limit', type=int, default=None); ap.add_argument('--qa07-only', action='store_true')
 a = ap.parse_args()
-REPO = Path(os.environ['TEMPO_REPO_ROOT']).as_posix(); WORK = Path(os.environ['TEMPO_WORK_ROOT']).as_posix()
+WORK = Path(os.environ['TEMPO_WORK_ROOT']).as_posix()
 ROOT_ID = os.environ['TEMPO_DRIVE_ROOT_ID']
 RC = ['rclone', '--drive-root-folder-id', ROOT_ID]
 OUT = Path(a.out); OUT.mkdir(parents=True, exist_ok=True)
-B = 'CQ/L1_runs/S3_model/seed=42'
+B = os.environ['TEMPO_QA12_BASE']
 # folders of the run archives of the three groups (names are read from the environment; no default is built in)
 GROUP_DIRS = {k: os.environ[v] for k, v in (('recurrent', 'TEMPO_QA12_DIR_RECURRENT'), ('mantis_w2', 'TEMPO_QA12_DIR_MANTIS_W2'), ('mantis_v0', 'TEMPO_QA12_DIR_MANTIS_V0'))}
 CLASSES = ['c0', 'c1', 'c2']; TOL = 1e-4
-SALTS = [f'{REPO}/CQ/resuilt/private/.vastai_cq_prediction_salt', f'{REPO}/CQ/resuilt/private/.cq_matched_replay_prediction_salt', f'{REPO}/CQ/resuilt/private/.mantis_w2_rerun_20261215_salt',
-         f'{REPO}/downloads/private/cq_patchtst_prediction_salt']
-EXTRA = [x for x in os.environ.get('TEMPO_EXTRA_SALT_FILES', '').split(';') if x]   # more salt files (per-host salts of the re-run hosts); values are read into memory only
-SALTS += EXTRA
+SALTS = [x for x in os.environ.get('TEMPO_SALT_FILES', '').split(';') if x]   # files that hold the salts; values are read into memory only
 SYN_NAME = re.compile(r'synth|smote|augment|generated|is_syn|ledger', re.I)
 SALT_VALUES = [Path(f).read_bytes().decode('utf-8').rstrip('\n') for f in SALTS if Path(f).exists()]
-flags = pd.read_parquet(f'{WORK}/phaseB/seen_flags_CQ.parquet', columns=['window_id', 'split_name', 'phase_id', 'enrollment_id'])
+flags = None if a.qa07_only else pd.read_parquet(f'{WORK}/phaseB/seen_flags_CQ.parquet', columns=['window_id', 'split_name', 'phase_id', 'enrollment_id'])
 POP = {}
 
 
@@ -129,12 +127,20 @@ for it in items:
                 P = np.column_stack([t.column(f'prob_{c}').to_numpy(zero_copy_only=False).astype(np.float64) for c in CLASSES])
                 h = t.column('enrollment_id_hash').to_pandas()
                 hk = np.fromiter((hkey(x) for x in h), dtype=np.int64, count=n)
+                yp = t.column('y_pred').to_pandas().astype(str); yt = t.column('y_true').to_pandas().astype(str)
+                pidx = yp.map({c: i for i, c in enumerate(CLASSES)}); bad_label = int(pidx.isna().sum()) + int((~yt.isin(CLASSES)).sum()); pi = pidx.fillna(-1).astype(int).to_numpy()
+                finite = np.isfinite(P).all(axis=1); sum_err = np.abs(np.where(finite, P.sum(axis=1), np.nan) - 1.0); valid = pi >= 0
+                ptrue_pred = np.where(valid, P[np.arange(n), np.where(valid, pi, 0)], np.nan)
+                viol_strict = int(((ptrue_pred < P.max(axis=1)) & valid).sum()); mism = int(((P.argmax(axis=1) != pi) & valid).sum())
                 row = dict(group=it['group'], model=model, window_id=w, pipeline_id=v, eval_split=split.upper(), phase_id=ph, bytes=len(data), sha256=hashlib.sha256(data).hexdigest(), n_rows=n,
-                           qa07_n_nonfinite_prob=int((~np.isfinite(P).all(axis=1)).sum()), qa07_n_sum_viol=int((np.abs(P.sum(axis=1) - 1) > TOL).sum()),
+                           qa07_n_nonfinite_prob=int((~finite).sum()), qa07_n_prob_out_of_0_1=int(((P < 0) | (P > 1)).any(axis=1).sum()), qa07_max_abs_sum_err=float(np.nanmax(sum_err)) if finite.any() else None,
+                           qa07_n_sum_viol=int((sum_err > TOL).sum()), qa07_n_bad_label=bad_label, qa07_n_argmax_mismatch=mism, qa07_n_pred_below_max=viol_strict, qa07_n_ties=mism - viol_strict,
                            qa12_split_col_ok=bool((t.column('eval_split').to_pandas().astype(str) == split.upper()).all()) if 'eval_split' in cols else None,
                            qa12_synthetic_like_columns=';'.join(c for c in cols if SYN_NAME.search(c)), qa12_n_hash_null=int(h.isna().sum()), qa12_n_hash_duplicate=int(h.duplicated().sum()))
-                si = detect_salt(h.tolist(), w, split.upper(), ph)
-                if si is None:
+                si = None if a.qa07_only else detect_salt(h.tolist(), w, split.upper(), ph)
+                if a.qa07_only:
+                    row.update(qa12_pop_checked=None, qa12_pop_size=None, qa12_n_not_in_population=None, qa12_pop_coverage=None)
+                elif si is None:
                     row.update(qa12_pop_checked='NO_SALT_MATCH', qa12_pop_size=None, qa12_n_not_in_population=None, qa12_pop_coverage=None)
                 else:
                     pop = population(si, w, split.upper(), ph); pos = np.searchsorted(pop, hk); pos[pos >= len(pop)] = 0; inpop = pop[pos] == hk

@@ -11,8 +11,9 @@ import pandas as pd
 ap = argparse.ArgumentParser(); ap.add_argument('--listing', required=True); ap.add_argument('--tables', required=True); ap.add_argument('--out', required=True)
 ap.add_argument('--skip-units', default=''); ap.add_argument('--skip-cells', default='')   # skip-cells: 'UNIT:W2' list
 a = ap.parse_args()
-PREFER = ['primary/release=LO_STATIC_V2', 'primary/family=PATCHTST', 'cq_recurrent_batch2048_seed42', 'cq_lstm_batch2048_full', 'cq_rnn_historical_layout_batch2048', 'mantis_v2_seed', 'staging_incoming']
-DENY = ['pilot', 'determinism', 'replay', 'ablation', '/vastai/', 'vastai_runs', 'matched_historical', 'baseline_drive', 'nvml_historical', 'cohort_audit', 'host_backups']
+import os
+PREFER = [x for x in os.environ.get('TEMPO_SOURCE_PREFER', '').split(';') if x]
+DENY = [x for x in os.environ.get('TEMPO_SOURCE_DENY', '').split(';') if x]
 
 
 def rank(p):

@@ -6,7 +6,7 @@ Condition 5: imputer_predictors contain no is_label_proxy = 1 feature. The predi
 the file is content-addressed: the sha256 stored on the Drive (sha256.json) is compared with the sha256 of the file that was read for the stored list; when equal, the stored list is evaluated.
 Dictionary of the run: ruling 21 (eight behavioural prefix bases of CQ) and ruling 67 (per-phase coverage families are observed behaviour up to the cutoff);
 names are matched with the registered phase-variant rule (suffix _P1.._P4 stripped). Thresholds and scope are those of the registered check.
-Env: TEMPO_DRIVE_ROOT_ID. usage: python qa21_conditions.py --s1 DIR --links DIR --out DIR"""
+Env: TEMPO_DRIVE_ROOT_ID, TEMPO_DRIVE_S1_TEMPLATE (Drive path of the sha256.json of a fitted preprocessor, with {task}, {window}, {pipeline}, {attempt}). usage: python qa21_conditions.py --s1 DIR --links DIR --out DIR"""
 import argparse, glob, json, os, re, subprocess
 from pathlib import Path
 import pandas as pd
@@ -60,7 +60,7 @@ rows = []
 for r in S.itertuples():
     rel = glob.glob(f'{a.s1}/{r.task}/{r.window}/{r.pipeline}/attempt_id=*/run_manifest.json')[0].replace('\\', '/')
     attempt = rel.split('/')[-2]
-    base = f'{r.task}/L1_runs/S1_imputation/old/complete_seed20260922/{r.window}/{r.pipeline}/{attempt}/fitted_preprocessors/sha256.json'
+    base = os.environ['TEMPO_DRIVE_S1_TEMPLATE'].format(task=r.task, window=r.window, pipeline=r.pipeline, attempt=attempt)   # path of fitted_preprocessors/sha256.json
     out = subprocess.run(RC + ['cat', f'gdrive:{base}'], capture_output=True, text=True)
     drive_sha = json.loads(out.stdout)['fitted_pipeline.joblib'].split(':')[-1] if out.returncode == 0 else None
     preds = L[(L.task == r.task) & (L.window == r.window) & (L.pipeline == r.pipeline)].predictor.tolist()

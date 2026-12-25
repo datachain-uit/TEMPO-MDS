@@ -23,7 +23,7 @@ COVERAGE_BASES = {'LO': {'video_catalog_coverage', 'problem_catalog_coverage', '
 TASKS = os.environ.get('QA23_TASKS', 'CQ,LO').split(',')
 spec = importlib.util.spec_from_file_location('feature_dictionary', f'{FIX}/feature_dictionary.py')
 fd = importlib.util.module_from_spec(spec); sys.modules['feature_dictionary'] = fd; spec.loader.exec_module(fd)
-RAW = os.environ.get('TEMPO_RAW_VIEWS', f'{REPO}/downloads/raw_views')
+RAW = os.environ['TEMPO_RAW_VIEWS']
 VIEW = {'CQ': 'CQ/phase_views_v2_2', 'LO': 'LO/phase_views_v3_1_scored_signal_excluded'}
 TARGET = {'CQ': 'CQ_proximity_final', 'LO': 'performance_score'}
 REGIME = {'CQ': 'CQ_RAW_EARLY', 'LO': 'LO_FULL_EARLY'}
@@ -94,7 +94,7 @@ def dict_for(task, schema):
             role, prox, rule = 'FEATURE', 0, ''
             reg = 'LO_FULL_EARLY' if task == 'LO' else 'CQ_RAW_EARLY'
             note = 'decision_67_coverage_family_observed_behaviour_up_to_phase_cutoff'
-        if REVIEW_GROUND.get((task, n)) == 'review of 2026-12-24':
+        if REVIEW_GROUND.get((task, n)) not in ('behavioural base of CQ (ruling 21)', 'per-phase coverage ratio (ruling 67)') and str(REVIEW_GROUND.get((task, n))).startswith(('review', 'author')):
             note = NOTE_AUTHOR_REVIEW
         rows.append(dict(column_name=n, role=role, is_label_proxy=prox, proxy_rule=rule, regimes_included=reg, proxy_review_note=note or ''))
     return pd.DataFrame(rows)
