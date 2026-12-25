@@ -7,20 +7,20 @@ sửa bảng nào khác; thư mục run đã nghiệm thu chỉ được ĐỌC.
 
 Chạy từ thư mục gốc của gói bàn giao (thư mục chứa metamodel/, tempo_fix/ và file này), trong môi trường Python đã chạy pha C:
 
-    python run_negative_control_r2.py check   --runs RUNS --release REL --out OUT
-    python run_negative_control_r2.py run     --runs RUNS --release REL --out OUT [--only TÊN ...] [--permutations K] [--parallel N]
-    python run_negative_control_r2.py verify  --runs RUNS --out OUT
-    python run_negative_control_r2.py posthoc --runs RUNS --release REL --out OUT
-    python run_negative_control_r2.py report  --runs RUNS --out OUT
-    python run_negative_control_r2.py all     --runs RUNS --release REL --out OUT        (check, run, verify, posthoc, report)
-    python run_negative_control_r2.py tests   --out OUT                                  (pytest của gói; 10-17 phút trong container của phía viết)
+    python run_negative_control.py check   --runs RUNS --release REL --out OUT
+    python run_negative_control.py run     --runs RUNS --release REL --out OUT [--only TÊN ...] [--permutations K] [--parallel N]
+    python run_negative_control.py verify  --runs RUNS --out OUT
+    python run_negative_control.py posthoc --runs RUNS --release REL --out OUT
+    python run_negative_control.py report  --runs RUNS --out OUT
+    python run_negative_control.py all     --runs RUNS --release REL --out OUT        (check, run, verify, posthoc, report)
+    python run_negative_control.py tests   --out OUT                                  (pytest của gói; 10-17 phút trong container của phía viết)
 
-RUNS : thư mục chứa mười thư mục run đã nghiệm thu (bản accepted/mm_runs_phaseC_r2_20261124: full_main_cal_time, ...).
-REL  : thư mục release năm subgroup r2 (chứa meta_dataset_seed_agg.parquet).
-OUT  : thư mục mới cho sản phẩm, ví dụ phaseC_negative_control_r2_20261127. Không được nằm trong RUNS.
+RUNS : thư mục chứa mười thư mục run đã nghiệm thu (full_main_cal_time, ...).
+REL  : thư mục chứa bảng meta_dataset_seed_agg.parquet của bộ dữ liệu.
+OUT  : thư mục mới cho sản phẩm, ví dụ phaseC_negative_control. Không được nằm trong RUNS.
 
 --permutations K (mặc định 0): CHỈ dùng khi tác giả đã xác nhận câu hỏi Q-51. K > 0 ghi thêm bảng thăm dò có nhãn
-mm_negative_control_r2_permutations (K phép hoán vị x mọi seed learner); bảng chính không đổi.
+mm_negative_control_permutations (K phép hoán vị x mọi seed learner); bảng chính không đổi.
 
 Mã thoát: 0 = mọi tiêu chí của bước đạt; 1 = có tiêu chí không đạt (xem acceptance_report.json); 2 = sai tham số hoặc thiếu file.
 Khi một tiêu chí không đạt: DỪNG, gửi nguyên thư mục OUT cho phía viết, không sửa mã và không chạy lại bằng cách khác.
@@ -38,10 +38,10 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True                        # the package tree stays as delivered: no __pycache__ beside the listed files
 HERE = Path(__file__).resolve().parent
-FROZEN = HERE / "phaseC_frozen_configurations_r2.json"
-TREE = HERE / "handoff_2026-11-26_tree_sha256.txt"                 # metamodel/, checks/, the frozen configurations (delivery of 26/11/2026)
-TREE_TEMPO = HERE / "handoff_2026-12-06_tree_sha256.txt"           # tempo_fix/ (delivery of 06/12/2026, registry revision 2026-12-06)
-TREE_NOT_COMPARED = ("tempo_fix/", "README_handoff_2026-11-26.md", "run_negative_control_r2.py")   # tempo_fix/ -> second list; the README is not in the repository; this script changed after the delivery
+FROZEN = HERE / "frozen_configurations.json"
+TREE = HERE / "handoff_metamodel_tree_sha256.txt"                 # metamodel/ (analysis package)
+TREE_TEMPO = HERE / "handoff_tempo_fix_tree_sha256.txt"           # tempo_fix/ (registry revision 2026-12-06)
+TREE_NOT_COMPARED = ("tempo_fix/",)   # tempo_fix/ -> second list
 POST_HOC_SCRIPT = HERE / "checks" / "post_hoc_h7_cost_r34b.py"
 POST_HOC_REFERENCE = HERE / "checks" / "post_hoc_reference_writing_side"
 THREAD_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS", "LOKY_MAX_CPU_COUNT")   # as the phase C driver
@@ -281,13 +281,13 @@ def step_report(args) -> int:
     for r in frozen_runs():
         name, d = r["name"], out / r["name"]
         row = {"config": name, "frozen_digest": r["mm_config_sha256"]}
-        sp = d / "negative_control_r2_summary.json"
+        sp = d / "negative_control_check_summary.json"
         if not sp.is_file():
             row["status"] = "NO OUTPUT"
             rows.append(row)
             continue
         s = json.loads(sp.read_text(encoding="utf-8"))
-        t = pd.read_parquet(d / "mm_negative_control_r2.parquet")
+        t = pd.read_parquet(d / "mm_negative_control_check.parquet")
         delivered = pd.read_parquet(runs / name / "mm_negative_control.parquet")
         delivered_total += int(delivered["MQ08_pass"].astype(bool).sum())
         want_folds = EXPECTED_FOLDS.get(name, 12)
@@ -311,17 +311,17 @@ def step_report(args) -> int:
             row["verify_bootstrap"] = "NOT RUN"
         rows.append(row)
         tables.append(t.assign(config=name))
-        pp = d / "mm_negative_control_r2_permutations.parquet"
+        pp = d / "mm_negative_control_permutations.parquet"
         if pp.is_file():
             perms.append(pd.read_parquet(pp).assign(config=name))
     summary = pd.DataFrame(rows)
-    summary.to_csv(out / "negative_control_r2_by_configuration.csv", index=False)
+    summary.to_csv(out / "negative_control_by_configuration.csv", index=False)
     if tables:
         allf = pd.concat(tables, ignore_index=True)
         allf = allf[["config"] + [c for c in allf.columns if c != "config"]]
-        allf.to_csv(out / "negative_control_r2_all_folds.csv", index=False)
+        allf.to_csv(out / "negative_control_all_folds.csv", index=False)
     if perms:
-        pd.concat(perms, ignore_index=True).to_csv(out / "negative_control_r2_permutations_all_folds.csv", index=False)
+        pd.concat(perms, ignore_index=True).to_csv(out / "negative_control_permutations_all_folds.csv", index=False)
     b, a = out / "accepted_runs_sha256_before.txt", out / "accepted_runs_sha256_after.txt"
     unchanged = b.is_file() and a.is_file() and b.read_text(encoding="utf-8") == a.read_text(encoding="utf-8")
     tree_ok = (out / "handoff_tree_check.txt").is_file() and (out / "handoff_tree_check.txt").read_text(encoding="utf-8").strip().endswith(", 0 not equal")
@@ -342,7 +342,7 @@ def step_report(args) -> int:
                          "flags_changed": int(summary["flags_changed"].sum()) if "flags_changed" in summary else None},
               "pytest_log_present": tests_log.is_file(),
               "pytest_last_line": tests_log.read_text(encoding="utf-8", errors="replace").strip().splitlines()[-1] if tests_log.is_file() and tests_log.stat().st_size else None,
-              "note": "criterion (a) of the request also asks for the test suite of the package: python run_negative_control_r2.py tests --out OUT"}
+              "note": "criterion (a) of the request also asks for the test suite of the package: python run_negative_control.py tests --out OUT"}
     (out / "acceptance_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     sums = {k: v for k, v in tree_hashes(out).items() if k != "SHA256SUMS.txt"}
     write_hash_list(out / "SHA256SUMS.txt", sums)

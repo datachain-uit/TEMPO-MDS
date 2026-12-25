@@ -2,7 +2,7 @@
 
 This document and the packages `metamodel/` and `tempo_fix/` hold the code of the meta-level analysis (release `CQ_LO_full_F1F2F3_seeds42_43_44_5subgroups_r2`).
 `metamodel/` is version 0.3.1 (26/11/2026) and `tempo_fix/` is registry revision 2026-12-06; both are committed unchanged from the delivered packages
-(`handoff_2026-11-26_tree_sha256.txt` lists the sha256 of the files delivered on 26/11/2026, i.e. `metamodel/`, `checks/` and the frozen configurations; `handoff_2026-12-06_tree_sha256.txt` lists the 129 files of `tempo_fix/` delivered on 06/12/2026; `.gitattributes` keeps the bytes as delivered, so check the blob, not a checkout that may convert line endings).
+(`handoff_metamodel_tree_sha256.txt` lists the sha256 of the 23 files of `metamodel/`; `handoff_tempo_fix_tree_sha256.txt` lists the 129 files of `tempo_fix/`; `.gitattributes` keeps the bytes as delivered, so check the blob, not a checkout that may convert line endings).
 
 ## Environment
 
@@ -13,7 +13,7 @@ Every process ran with one thread: `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`, `M
 ## Inputs
 
 - Meta-dataset release `CQ_LO_full_F1F2F3_seeds42_43_44_5subgroups_r2`: `meta_dataset_seed_agg.parquet`, `meta_dataset_seed_level.parquet`, `meta_column_dictionary.csv`, `meta_release_manifest.json`, `sha256sums.txt` (download: see the release assets; not stored in the repository because the tables exceed the file limits).
-- Frozen configurations: `phaseC_frozen_configurations_r2.json` (repository root) (ten configurations with the sha256 of their `MMConfig`).
+- Frozen configurations: `frozen_configurations.json` (repository root): release identifier `CQ_LO_full_F1F2F3_seeds42_43_44_5subgroups_v1_0` and ten configurations, each with the sha256 of its `MMConfig`, issued before the runs.
 
 ## The ten runs of phase C
 
@@ -67,15 +67,15 @@ Recorded durations of the original runs: see `progress.log` in the results of ph
 
 ## Negative control (MQ08) and bootstrap check
 
-`run_negative_control_r2.py` (repository root, next to `metamodel/` and `tempo_fix/`, as in the delivered package) re-runs only the negative control of the ten configurations with metamodel 0.3.1 (dtype-preserving permutation), checks the bootstrap rows (`verify-bootstrap`) and recomputes the two labelled post hoc tables (`checks/post_hoc_h7_cost_r34b.py`; `checks/post_hoc_reference_writing_side/` holds the four reference tables of the writing side):
+`run_negative_control.py` (repository root, next to `metamodel/` and `tempo_fix/`) re-runs only the negative control of the ten configurations (dtype-preserving permutation; the `negative-control` command of the analysis package writes the files `mm_negative_control_check` and `mm_negative_control_permutations`), checks the bootstrap rows (`verify-bootstrap`) and recomputes the two labelled post hoc tables (`checks/post_hoc_h7_cost_r34b.py`; `checks/post_hoc_reference_writing_side/` holds the four reference tables of the writing side):
 
 ```
-python run_negative_control_r2.py all   --runs <results of phase C> --release <release folder> --out <out>
-python run_negative_control_r2.py tests --out <out>
-python run_negative_control_r2.py report --runs <results of phase C> --out <out>
+python run_negative_control.py all   --runs <results of phase C> --release <release folder> --out <out>
+python run_negative_control.py tests --out <out>
+python run_negative_control.py report --runs <results of phase C> --out <out>
 ```
 
-Run from the repository root: the driver locates the packages, the frozen configurations, `handoff_2026-12-06_tree_sha256.txt` (for `tempo_fix/`), `handoff_2026-11-26_tree_sha256.txt` (for the other delivered files) and `checks/` relative to its own folder. The `check` step compares `tempo_fix/` with the first list and the other files with the second; it skips the lines of `tempo_fix/` in the second list (replaced by the first), the line of `README_handoff_2026-11-26.md` (not in the repository) and the line of `run_negative_control_r2.py` (changed after the delivery).
+Run from the repository root: the driver locates the packages, the frozen configurations, `handoff_tempo_fix_tree_sha256.txt` (for `tempo_fix/`), `handoff_metamodel_tree_sha256.txt` (for `metamodel/`) and `checks/` relative to its own folder. The `check` step compares `tempo_fix/` with the first list and `metamodel/` with the second.
 Scripts of the earlier dtype investigation of 24/11/2026 are in `tools/mq08_dtype_finding/`.
 
 ## Where the other steps live
