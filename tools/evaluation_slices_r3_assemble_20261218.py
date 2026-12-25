@@ -1,9 +1,9 @@
 """Assemble the CQ seed-42 evaluation_slices file for release r3 from the 26/11/2026 file and the recomputed rows of the 221 re-run runs, and run the checks.
-usage: python tools/evaluation_slices_r3_assemble_20261218.py --old OLD --r3 R3_SEED_LEVEL --runs DIR_WITH_RUN_PARQUETS --out OUT_DIR"""
+usage: python tools/evaluation_slices_r3_assemble_20261218.py --old OLD --current SEED_LEVEL_PARQUET --runs DIR_WITH_RUN_PARQUETS --out OUT_DIR"""
 import argparse, ast, glob, hashlib, json
 from pathlib import Path
 import numpy as np, pandas as pd
-ap = argparse.ArgumentParser(); ap.add_argument('--old', required=True); ap.add_argument('--r3', required=True); ap.add_argument('--runs', required=True); ap.add_argument('--out', required=True)
+ap = argparse.ArgumentParser(); ap.add_argument('--old', required=True); ap.add_argument('--current', required=True); ap.add_argument('--runs', required=True); ap.add_argument('--out', required=True)
 args = ap.parse_args(); OUT = Path(args.out); OUT.mkdir(parents=True, exist_ok=True)
 K = ['model_name', 'window_id', 'pipeline_id', 'eval_split', 'phase_id', 'slice']
 old = pd.read_parquet(args.old); cols = list(old.columns)
@@ -43,7 +43,7 @@ chk('keys unchanged and in the same row order', out[K].equals(old[K]))
 chk('rows replaced: 5304 (204 B-1 runs x 24 = 4896; 17 Mantis W2 runs x 24 = 408)', int(sel.sum()) == 5304 and int((sel & rec).sum()) == 4896)
 keep = ~sel
 chk('2040 rows not re-run identical to the 26/11 file (all 74 columns)', int(keep.sum()) == 2040 and out[keep].reset_index(drop=True).astype(str).equals(old[keep].reset_index(drop=True).astype(str)))
-r3 = pd.read_parquet(args.r3); r3 = r3[(r3.task == 'CQ') & (r3.seed == 42) & (r3.subgroup_axis == 'ALL')].set_index(['model_name', 'window_id', 'pipeline_id', 'eval_split', 'phase_id'])
+r3 = pd.read_parquet(args.current); r3 = r3[(r3.task == 'CQ') & (r3.seed == 42) & (r3.subgroup_axis == 'ALL')].set_index(['model_name', 'window_id', 'pipeline_id', 'eval_split', 'phase_id'])
 allrows = out[sel & (out.slice == 'ALL').to_numpy()]
 ref = r3.loc[pd.MultiIndex.from_frame(allrows[['model_name', 'window_id', 'pipeline_id', 'eval_split', 'phase_id']])]
 chk('(i) ALL-slice macro_f1 equals macro_f1_after of the r3 seed-level ALL row, 1768 rows', len(allrows) == 1768 and float(np.abs(allrows.macro_f1.to_numpy(float) - ref.macro_f1_after.to_numpy(float)).max()) < 1e-9, f"max abs diff {float(np.abs(allrows.macro_f1.to_numpy(float) - ref.macro_f1_after.to_numpy(float)).max()):.2e}")
