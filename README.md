@@ -14,7 +14,7 @@ This repository holds the code that produces the meta-dataset and the meta-level
 | `modal_jobs/` | Modal entry points: imputation, augmentation, recurrent-model training, sanity facts, fact exports. |
 | `imputation_core/`, `augmentation_core/`, `model/`, `metrics_core/`, `release_core/`, `tempo_core/` | Libraries: imputation pipelines (V0, V1, V5, V9, V13), TRAIN-only class balancing (CDSMOTE, SASMOTE, RadiusSMOTE), recurrent models (RNN, LSTM, GRU, BiLSTM) and PatchTST, metric and sanity definitions, release contracts, data-quality metrics. |
 | `f3_mantis/` | Frozen MantisV2 encoder with a shared-phase linear probe (tier F3, registered as exploratory). |
-| `metamodel/` | Package of the meta-level analysis, version 0.3.1, committed unchanged. |
+| `metamodel/` | Package of the meta-level analysis, version 0.3.2, committed unchanged. |
 | `tempo_fix/` | Registries (revision 2026-12-06) and the metric/sanity code of the package; committed unchanged, do not edit by hand. |
 | `meta_analysis/` | `README.md`: how the ten meta-model configurations were run (`python -m metamodel.cli run ...`). |
 | `checks/` | Post hoc analyses and reference tables of the meta-level analysis. |
@@ -42,7 +42,7 @@ This repository holds the code that produces the meta-dataset and the meta-level
 
 ## 3. Tests
 
-`python -m pytest tests tempo_fix/tests metamodel/tests -q`. Run of record: `tests/` 118 passed (Python 3.12.1 with `mantis-tsfm` 1.1.0, `zstandard` and `python-docx` installed; the temporary folder needs at least 3 GiB of free space); `tempo_fix/tests` 50 passed; `metamodel/tests` 55 passed (environment of the meta-level analysis).
+`python -m pytest tests tempo_fix/tests metamodel/tests -q`. Run of record: `tests/` 118 passed (Python 3.12.1 with `mantis-tsfm` 1.1.0, `zstandard` and `python-docx` installed; the temporary folder needs at least 3 GiB of free space); `tempo_fix/tests` 50 passed; `metamodel/tests` 57 passed (Python 3.12.1, pandas 3.1.0, the environment of the meta-level analysis).
 
 ## 4. Data and code availability
 
