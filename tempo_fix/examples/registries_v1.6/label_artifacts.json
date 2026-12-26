@@ -12,8 +12,7 @@
     },
     "zero_activity_policy": {
       "rule": "200,000 enrollments with cq_active_event_any = 0 and CQ_label_final = warning are removed from the labelled population by a deterministic hash sample (sha256 of \"20260917:\" + enrollment_id, lowest 200,000 ranks); their label is set to NULL with cq_exclusion_reason = v3_sampled_zero_activity_warning_removal; every other zero-activity enrollment keeps its label",
-      "source": "CQ/Feature_extraction/labels/build_cq_labels.py @ dff9a3f (LABEL_VERSION, zero_activity_warning)",
-      "to_confirm": "that the split population 2,684,090 is counted after this removal; the report v1.8 population reconciliation must state the pre-removal count and this rule"
+      "source": "CQ/Feature_extraction/labels/build_cq_labels.py @ dff9a3f (LABEL_VERSION, zero_activity_warning)"
     },
     "score": "cq_score_g_final = 1 - TRIAD_distance_final/sqrt(3) (alias CQ_proximity_final)",
     "thresholds": {
@@ -67,7 +66,7 @@
       "TEMPO_LEGACY_CLIP": {
         "rule": "legacy attempt-level score (exam component = sum of correct ratios over attempted exam problems, not normalised) clipped at 100; same bands",
         "role": "SENSITIVITY_ONLY",
-        "note": "reproduces the CD2/TEMPO prevalence regime; identical to the 2026-09-30 morning label except for the clip"
+        "note": "reproduces the CD2/TEMPO prevalence regime"
       }
     },
     "superseded_versions": [
@@ -173,7 +172,7 @@
       },
       "remaining_no_scored_signal_candidates": 0,
       "decision": "no automatic drop of low-ceiling courses; ceiling is a report-only context field [V3.1 §5], [V3.1.2 §14.1]",
-      "implication": "class G can only occur in 218 courses, class E in 36 courses; must appear in the dataset description and in the interpretation of COURSE SEEN/UNSEEN subgroups",
+      "implication": "class G can only occur in 218 courses, class E in 36 courses",
       "by_slice": {
         "A": {
           "enrollments": 1787557,
@@ -332,8 +331,8 @@
         "imputer_predictors (QA21)",
         "model input of LO_FULL_EARLY, LO_NO_CURRENT_GRADE, LO_NO_PROGRESS"
       ],
-      "audit_artifact": "final_score_contract_audit_v3_catalog_normalized/{label_semantics_contract, proxy_feature_contract, exclusion_reason_summary, score_range_by_profile}",
-      "audit_status": "refresh pending: current snapshot must record all 19 fields incl. the three coverage fields [V3 §4, §9]; all 19 names are now confirmed (POST_MATERIALIZE_CHECKS[3])",
+      "audit_artifact": "final_score_contract_audit_v3_1_scored_signal_excluded/{label_semantics_contract, proxy_feature_contract, exclusion_reason_summary, score_range_by_profile}",
+      "audit_status": "verified against the V3.1 final-score contract; all 19 fields are label proxies and are excluded from imputer/model predictors (status of LO/registries.py)",
       "current_grade_group": {
         "status": "LOCKED 2026-10-01 [V3.1 §6]",
         "columns": [

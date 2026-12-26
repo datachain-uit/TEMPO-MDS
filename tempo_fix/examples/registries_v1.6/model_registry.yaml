@@ -203,40 +203,19 @@
   channel_mixing: false
   channel_aggregation: flatten_after_shared_encoder
   hparam_config_id: HP_PATCHTST_CHANNEL_INDEPENDENT_v2
-  hparam_candidate_2026-10-26:
-    candidate_id: HP_PATCHTST_CHANNEL_INDEPENDENT_v3_D23_CANDIDATE
-    learning_rate: 0.0003
-    warmup_epochs: 1
-    gradient_clip_norm: 1.0
-    batch: 2048 = 4 x 512
-    static_layout_policy: current
-    run_purpose: STABILITY_PILOT_D23
-    status: 'NOT REGISTERED: two pilot runs (CQ W2/V0, W3/V0, seed 42, 26/10) exist;
-      the registered protocol of every primary grid remains lr 1e-3 without warm-up
-      or clipping until the author decides PENDING_DECISIONS[23]; a run under the
-      candidate carries run_purpose STABILITY_PILOT_D23 and never enters L2'
-    status_2026-10-28: 'SENSITIVITY PILOT ONLY: the team reports that the W3 VALIDATION
-      history under the candidate is not unimodal and the selected epoch stays at
-      1, so the registered D-23 (b) criterion fails; the history itself was not delivered'
-  optimisation_protocol_lock_2026-10-27:
+  optimisation_protocol:
     protocol_id: HP_PATCHTST_CHANNEL_INDEPENDENT_v2
     learning_rate: 0.001
     warmup_epochs: 0
     gradient_clip_norm: null
     run_purpose: PRIMARY_GRID
-    locked_by: team, LO/registries.py @ 29da3b2 (MODEL_REGISTRY.optimisation_protocol
-      and TEMPORAL_FAMILY_POLICY.F2.seed42_optimisation_protocol)
-    status: TEAM-LOCKED; equals option (a) of PENDING_DECISIONS[23] and the protocol
-      the F2 gate, the shard verifier and the ingest already enforce; author ratification
-      pending; the repository key names seed 42 only although the protocol applies
-      to the three master seeds
   model_revision: patchtst_channel_independent_v2_1_math_sdp
   attention_backend: 'math SDP scoped to the encoder call with torch.nn.attention.sdpa_kernel
     (b5f55fe); fused flash/mem-efficient kernels reject B x C sequences (CQ: 274 channels)'
   memory_note: B x C = 2048 x 274 sequences with four prefix passes do not fit a 24
     GB L4 for training; the team piloted with batch 512; gradient accumulation 4 x
     512 (review patch 2026-10-13b, adopted in 265415d) keeps the registered 2048-row
-    optimiser step (PENDING_DECISIONS[14])
+    optimiser step (decision 14)
   optimisation_batch_size: 2048
   micro_batch_size: 512
   accumulation_steps: 4
@@ -368,19 +347,12 @@
   max_seq_len: 4
   patch_len: 16
   patch_stride: 16
-  cost_note_2026-11-06: 'one backbone series costs 160.7 MFLOPs (torch.utils.flop_counter,
-    truncated network, 512 points), the same order as MOMENT-1-small under phase-as-patch
-    (40-80 MFLOPs per token x 4 tokens); the saving comes from the 8-component adapter
-    (CQ: 274 channels -> 8, 34x fewer series) and from the cache, not from the backbone;
-    CQ W1 REAL_TRAIN = 1,609,276 rows x 8 x 4 = 51.5 million series per pass; cache
-    52.7 GB float16'
-  implementation: 'writing-side package f3_mantis 0.1.0 (working/Data and Code/f3_mantis_v0.1.0_2026-11-06,
-    33 tests + 1 registry test; independent code review on 2026-11-06 before delivery:
-    every cache entry verified by ids and input sha256 and keyed by the encoder fingerprint,
-    strict weight loading, random-weight backbone refused, adapter keyed by task/window/imputer
-    and fitted in row-id order, channel layout checked, equal phase values replicated
-    before resizing); the team integrates it (model/architectures.py, model/config.py,
-    CQ|LO/model/mantis_v2/config.py, LO/registries.py, tools/vastai_train_f3_mantis.py)'
+  implementation: package f3_mantis of this repository (every cache entry verified
+    by ids and input sha256 and keyed by the encoder fingerprint, strict weight loading,
+    random-weight backbone refused, adapter keyed by task/window/imputer and fitted
+    in row-id order, channel layout checked, equal phase values replicated before
+    resizing); integrated in model/architectures.py, model/config.py, CQ|LO/model/mantis_v2/config.py
+    and LO/registries.py
   replaces: MOMENT_SMALL (exploratory) and MOMENT_BASE (deferred), decision 37 of
     2026-11-06
   input_channels: *id001

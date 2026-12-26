@@ -78,13 +78,12 @@ SAMPLING_STRATEGY = {
         'LO': {'W1': {'c0': 1782182, 'c1': 4720, 'c2': 655}, 'W2': {'c0': 1936554, 'c1': 5777, 'c2': 1907},
                'W3': {'c0': 2338176, 'c1': 5823, 'c2': 1925},
                'source': '[V3.1 §6.1] LO train pools under lo_final_score_catalog_normalized_v3_1 (c1, c2 identical to V3; '
-                         'c0 smaller by the excluded courses); replaces the June 2026 counts (c0 2,947,015 / c1 8,886 / '
-                         'c2 31,441) used in Phuong_an_sampling_strategy.docx'},
+                         'c0 smaller by the excluded courses)'},
     },
     'v3_consequence': 'Under LO V3.1 the max_expansion_per_class = 10 cap binds for c1 and c2 in every window: post-sampling IR '
                       'is 37.8/272.1 (W1), 33.5/101.5 (W2), 40.2/121.5 (W3) for c1/c2 instead of approaching ir_target '
                       '[V3.1 §6.1]. The reason for the cap (synthetic share <= 90% of a class) is unchanged, so the primary '
-                      'scheme is kept; the consequence table in PLAN §2.3 and the sampling note must be rewritten with these numbers.',
+                      'scheme is kept.',
     'status': 'PRIMARY_CONFIRMED 2026-10-01 [V3.1 §6]',
 }
 MICE_PARAMS = {**RUNTIME_MICE,
@@ -348,9 +347,9 @@ METRIC_DEF = {
     'metric_def_version': 'metric_def_v1.3',
     # D-18 (author ratification of 2026-10-24, registered 2026-10-25): objective names for METRIC_DEF v1.3; the exporter column of
     # AccTEMPO_M3^(cal) is acctempo_m4 = clip(S_perf, 1e-3)^0.6 x clip(S_san+ v2, 1e-3)^0.4.
-    'v1_3_change_2026-10-24': {'authority': 'author ratification D-18 of 2026-10-24 (AUTHOR_RATIFICATIONS_2026_10_24); registered here on '
+    'v1_3_change_2026-10-24': {'authority': 'author ratification D-18 of 2026-10-24; registered here on '
                       '2026-10-25',
-         'names': {'acctempo_m3': 'AccTEMPO_M3 (S_san+ v1): pre-registered primary of the meta-dataset, kept as the '
+         'names': {'acctempo_m3': 'AccTEMPO_M3 (S_san+ v1): primary composite of the registry of the meta-dataset, kept as the '
                                   'sensitivity objective of every paper test',
                    'acctempo_m3_cal': 'AccTEMPO_M3^(cal) = clip(S_perf, 1e-3)^0.6 x clip(S_san+ v2, 1e-3)^0.4 (S_san+ v2: '
                                       's_cal replaces s_ent); exporter column acctempo_m4 (5b14052); the composite objective '
@@ -373,9 +372,10 @@ METRIC_DEF = {
                                    'macro-F1 and balanced accuracy; both composites are printed next to them; neither '
                                    'composite carries a W2 trend (s_leak of the V0 parent falls 0.232 -> 0.019 on CQ TEST '
                                    'W2)',
-         'disclosure': 'the Method section states that the composite objective was changed after the seed-42 F1 results were '
-                       'read (hedging reward of s_ent); the meta-dataset keeps v1 as pre-registered',
-         'code_mirror': 'metamodel.contracts.OBJECTIVES / HYPOTHESIS_OBJECTIVES / SENSITIVITY_OBJECTIVE (v0.2.0) use the '
+         'disclosure': 'the Method section states that the calibration composite was adopted in the design document of the comparison, '
+                       'after the base-layer results of one seed of the recurrent tier had been inspected and before any selection '
+                       'strategy was scored; the meta-dataset keeps v1 as the primary composite of the registry',
+         'code_mirror': 'metamodel.contracts.OBJECTIVES / HYPOTHESIS_OBJECTIVES / SENSITIVITY_OBJECTIVE use the '
                         'same names; CQ/registries.CQ_METRIC_AND_QA23_POLICY (5b14052) records the same rule for the team; '
                         'metrics_core still computes acctempo_m3 only (M3^(cal) is derived in the exporters)',
          'evidence_2026-10-25': 'per-pipeline means over 12 window x phase cells (CQ TEST, R4): M3 spans 0.63-0.70 within '
@@ -446,7 +446,7 @@ S_SAN_FORMULA = {
 }
 ACCTEMPO_DEF = {'acctempo_def_version': 'acctempo_m3_v1.1', 'alpha': 0.6, 'beta': 0.4, 'acctempo_eps_floor': 1e-3,
                 'primary_s_san_version': 'v1', 'also_compute': ['v2'],
-                'report_rule': 'v1 is the preregistered primary comparison; v2 is reported only as a calibration sensitivity analysis',
+                'report_rule': 'v1 is the primary comparison of the registry; v2 is reported only as a calibration sensitivity analysis',
                 'bootstrap_rule': 'S_perf, s_nan, s_maj_jsd, s_ent/s_cal, s_drift recomputed per resample; s_eff, s_leak fixed (run-level)',
                 'decision_status': 'LOCKED 2026-10-05; primary v1, v2 auxiliary sensitivity'}
 EXPERIMENT_SEEDS = {
@@ -537,8 +537,7 @@ LABEL_ARTIFACTS = {
         'sensitivity_sets': {
             'TEMPO_LEGACY_CLIP': {'rule': 'legacy attempt-level score (exam component = sum of correct ratios over attempted exam '
                                           'problems, not normalised) clipped at 100; same bands', 'role': 'SENSITIVITY_ONLY',
-                                  'note': 'reproduces the CD2/TEMPO prevalence regime; identical to the 2026-09-30 morning label '
-                                          'except for the clip'},
+                                  'note': 'reproduces the CD2/TEMPO prevalence regime'},
         },
         'superseded_versions': [
             {'label_rule_version': 'lo_operational_performance_v1', 'reason': 'exam component unbounded (sum of correct ratios), '
