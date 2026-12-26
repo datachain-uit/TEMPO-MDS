@@ -4,7 +4,7 @@ Condition 3: preprocessor fitted on TRAIN only. Condition 4: no cell of an unava
 (15 states per task) and applied to every run through the run -> S1-state link recorded in the per-run tables of the earlier check (task, window, pipeline).
 Condition 5: imputer_predictors contain no is_label_proxy = 1 feature. The predictor lists come from fitted_pipeline.joblib of the 12 S1 states with a multivariate imputer;
 the file is content-addressed: the sha256 stored in the remote store (sha256.json) is compared with the sha256 of the file that was read for the stored list; when equal, the stored list is evaluated.
-Dictionary of the run: ruling 21 (eight behavioural prefix bases of CQ) and ruling 67 (per-phase coverage families are observed behaviour up to the cutoff);
+Dictionary of the run: the eight behavioural prefix bases of CQ (exempted) and the per-phase coverage families (treated as behaviour observed up to the cutoff);
 names are matched with the registered phase-variant rule (suffix _P1.._P4 stripped). Thresholds and scope are those of the registered check.
 Env: TEMPO_STORE_CMD, TEMPO_STORE_REMOTE (remote-store client, see qa12_runs.py), TEMPO_STORE_S1_TEMPLATE (path of the sha256.json of a fitted preprocessor, with {task}, {window}, {pipeline}, {attempt}). usage: python qa21_conditions.py --s1 DIR --links DIR --out DIR"""
 import argparse, glob, json, os, re, subprocess
@@ -70,9 +70,9 @@ for r in S.itertuples():
     else:
         main_hits = sorted({p for p in preds if any(re.search(x, p.lower()) for x in CQ_AUDIT) and p not in CQ_EXEMPT_8})
     hits = sorted(set(main_hits) - COVERAGE67[r.task])
-    for p in preds:   # predictor-level record: flag under the dictionary of the run and the ruling that exempts a name matched by the proxy rule
+    for p in preds:   # predictor-level record: flag under the dictionary of the run and the ground that exempts a name matched by the proxy rule
         PRED.append(dict(task=r.task, window_id=r.window, pipeline_id=r.pipeline, predictor=p, is_label_proxy=int(p in hits),
-                         exemption=('ruling 21' if (r.task == 'CQ' and p in CQ_EXEMPT_8) else 'ruling 67' if p in COVERAGE67[r.task] else '')))
+                         exemption=('behavioural prefix base of CQ' if (r.task == 'CQ' and p in CQ_EXEMPT_8) else 'per-phase coverage family' if p in COVERAGE67[r.task] else '')))
     rows.append(dict(task=r.task, window_id=r.window, pipeline_id=r.pipeline, n_predictors_base=len(preds), predictor_file_sha256_stored=stored_sha, predictor_file_sha256_read=r.joblib_sha256,
                      predictor_file_unchanged=(stored_sha == r.joblib_sha256), proxy_names=';'.join(hits), n_proxy=len(hits), predictor_list_sha256=r.predictor_list_sha256))
 C5 = pd.DataFrame(rows); C5.to_csv(OUT / 'qa21_cond5_imputer_predictors_by_state.csv', index=False)
