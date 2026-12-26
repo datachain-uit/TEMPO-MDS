@@ -40,7 +40,7 @@ sys.dont_write_bytecode = True                        # the package tree stays a
 HERE = Path(__file__).resolve().parent
 FROZEN = HERE / "frozen_configurations.json"
 TREE = HERE / "handoff_metamodel_tree_sha256.txt"                 # metamodel/ (analysis package)
-TREE_TEMPO = HERE / "handoff_tempo_fix_tree_sha256.txt"           # tempo_fix/ (registry revision 2026-12-06)
+TREE_TEMPO = HERE / "handoff_tempo_fix_tree_sha256.txt"           # tempo_fix/ (registry revision registries_v1_0)
 TREE_NOT_COMPARED = ("tempo_fix/",)   # tempo_fix/ -> second list
 POST_HOC_SCRIPT = HERE / "checks" / "post_hoc_h7_cost_r34b.py"
 POST_HOC_REFERENCE = HERE / "checks" / "post_hoc_reference_writing_side"
@@ -103,7 +103,7 @@ def step_check(args) -> int:
     guard_dirs(runs, out)
     out.mkdir(parents=True, exist_ok=True)
     bad = 0
-    # (1) package tree: tempo_fix/ against the list of 06/12/2026, the other delivered files against the list of 26/11/2026
+    # (1) package tree: tempo_fix/ against its list (handoff_tempo_fix_tree_sha256.txt), the other delivered files against theirs
     lines = []
     listed = {}
     for tree, skip in ((TREE_TEMPO, ()), (TREE, TREE_NOT_COMPARED)):
