@@ -15,7 +15,7 @@ The code of this repository is licensed under the Apache License, Version 2.0 (`
 | `f3_mantis/` | Package written by the writing side of this project (its header says so) and integrated into the repository by the code team. It calls the `mantis-tsfm` library and loads the pretrained MantisV2 weights (section 3). No marker of copied code. |
 | `imputation_core/`, `tempo_core/`, `metrics_core/`, `release_core/` | In-house code built on scikit-learn, NumPy, pandas, SciPy and PyArrow (section 2). No marker of external code. |
 | `augmentation_core/` | In-house implementations of CD-SMOTE, Radius-SMOTE and a scalable multiclass SASMOTE. The SASMOTE module states that it implements the two defining operations of Kosolwattana et al. (2023) (visible-neighbour selection and random-forest self-inspection) and applies them one-vs-rest. No marker of copied code. |
-| `metamodel/`, `tempo_fix/`, `checks/` | Packages written by the writing side of this project and committed unchanged from the delivered packages (the sha256 lists at the repository root). No notice of another project. |
+| `metamodel/`, `tempo_fix/` | Packages written by the writing side of this project and committed unchanged from the delivered packages (the sha256 lists at the repository root). No notice of another project. |
 | `tests/` | Tests of the code of this repository. No marker of external code. |
 
 No file is excluded from the Apache-2.0 licence on the ground of foreign origin. If a file is later found to originate elsewhere, it is to be listed here with its source and original licence and its original notice kept.

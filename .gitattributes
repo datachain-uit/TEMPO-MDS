@@ -1,5 +1,6 @@
 metamodel/** -text
 tempo_fix/** -text
+f3_mantis/** -text
 tools/delivery_20261126/** text eol=lf
 LICENSE -text
 licenses/** -text

@@ -67,15 +67,14 @@ Recorded durations of the original runs: see `progress.log` in the results of ph
 
 ## Negative control (MQ08) and bootstrap check
 
-`run_negative_control.py` (repository root, next to `metamodel/` and `tempo_fix/`) runs only the negative control of the ten configurations (dtype-preserving permutation; the `negative-control` command of the analysis package writes the files `mm_negative_control_check` and `mm_negative_control_permutations`), checks the bootstrap rows (`verify-bootstrap`) and recomputes the two labelled post hoc tables (`checks/post_hoc_h7_cost_r34b.py`; `checks/post_hoc_reference_writing_side/` holds the four reference tables of the writing side):
+The negative control and the bootstrap check use two commands of the analysis package, run from the repository root for each of the ten run folders:
 
 ```
-python run_negative_control.py all   --runs <results of phase C> --release <release folder> --out <out>
-python run_negative_control.py tests --out <out>
-python run_negative_control.py report --runs <results of phase C> --out <out>
+python -m metamodel.cli negative-control --meta <release>/meta_dataset_seed_agg.parquet --run-dir <out>/<name> --out <out>/<name>/<sub-folder> --permutations 5
+python -m metamodel.cli verify-bootstrap --run-dir <out>/<name>
 ```
 
-Run from the repository root: the driver locates the packages, the frozen configurations, `handoff_tempo_fix_tree_sha256.txt` (for `tempo_fix/`), `handoff_metamodel_tree_sha256.txt` (for `metamodel/`) and `checks/` relative to its own folder. The `check` step compares `tempo_fix/` with the first list and `metamodel/` with the second.
+The first command runs the negative control alone on the folds and hyper-parameters of a run and writes `mm_negative_control_check` and, with `--permutations 5`, the labelled table `mm_negative_control_permutations`. The second recomputes the paired bootstrap rows of H1 to H4 of a run and compares them with its `mm_hypotheses`.
 Scripts of the earlier dtype investigation of 24/11/2026 are in `tools/mq08_dtype_finding/`.
 
 ## Where the other steps live
