@@ -37,8 +37,5 @@
     "seed_preprocess",
     "parent_augmentation_run_id"
   ],
-  "status": "LOCKED 2026-10-05 [DEC §1]",
-  "team_change_2026-10-31": "LO/registries.py @ df2a867: augmentation_policy FIXED_SEED_42, rule \"reuse the seed-42 S2 balanced TRAIN artifact across model master seeds 42, 43 and 44\", seed_sampler = seed_augmentation = 42 for balanced pipelines; decision 9 rewritten \"CLOSED updated 2026-10-31: model seeds measure training variability\"; the runner, the launcher default and modal_jobs/README.md were not changed (CODE_REFERENCE.seed_policy_consistency_2026-11-03)",
-  "status_2026-11-03": "this registry keeps MATCH_MASTER_SEED until the author decides PENDING_DECISIONS[32]; no seed-43/44 S2 or S3 cell is accepted under either policy before that decision (check 35)",
-  "status_2026-11-09": "CONVERGED: LO/registries.py @ 421dbcd (cfcfd40) reads MATCH_MASTER_SEED with the rule \"use the S2 balanced TRAIN artifact whose augmentation seed matches the model master seed; seed-42 artifacts remain valid for seed-42 runs\" and decision 9 \"CLOSED updated 2026-11-04 D-32\"; the Modal entry points default augmentation_seed = -1 (follow the run seed); seeds 43/44 may start with the 144 S2 runs (phase 2, decision 36)"
+  "status": "LOCKED 2026-10-05 [DEC §1]"
 }

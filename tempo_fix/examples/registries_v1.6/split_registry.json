@@ -249,7 +249,7 @@
           "c1_G": 0.83,
           "c2_E": 0.022
         },
-        "note": "W1: the E prior in TEST (C) is 3.9x VALIDATION (B) and 34x TRAIN (A), and all TEST E rows belong to one offering; a majority predictor scores macro-F1 0.330 and balanced accuracy 0.333 on C (POST_MATERIALIZE_CHECKS[15])"
+        "note": "W1: the E prior in TEST (C) is 3.9x VALIDATION (B) and 34x TRAIN (A), and all TEST E rows belong to one offering; a majority predictor scores macro-F1 0.330 and balanced accuracy 0.333 on C (check 15)"
       },
       "status": "LOCKED 2026-10-01 [V3.1 §12]; catalog-denominator audit closed without a V3.2, so no further re-pair is foreseen [V3.1.2 §14.4]",
       "source": "[V3.1 §6.1, §8]"

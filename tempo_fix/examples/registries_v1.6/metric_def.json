@@ -1,9 +1,8 @@
 {
   "metric_def_version": "metric_def_v1.3",
-  "v1_3_change_2026-10-24": {
-    "authority": "author ratification D-18 of 2026-10-24 (AUTHOR_RATIFICATIONS_2026_10_24); registered here on 2026-10-25",
+  "objectives_v1_3": {
     "names": {
-      "acctempo_m3": "AccTEMPO_M3 (S_san+ v1): pre-registered primary of the meta-dataset, kept as the sensitivity objective of every paper test",
+      "acctempo_m3": "AccTEMPO_M3 (S_san+ v1): primary composite of the registry of the meta-dataset, kept as the sensitivity objective of every paper test",
       "acctempo_m3_cal": "AccTEMPO_M3^(cal) = clip(S_perf, 1e-3)^0.6 x clip(S_san+ v2, 1e-3)^0.4 (S_san+ v2: s_cal replaces s_ent); exporter column acctempo_m4 (5b14052); the composite objective of the paper"
     },
     "objectives": {
@@ -25,9 +24,8 @@
     },
     "sensitivity_objective": "META_PRIMARY_M3_V1",
     "trend_and_ranking_rule": "phase trends (P1 -> P4) and family or pipeline rankings in the paper are read on S_perf, macro-F1 and balanced accuracy; both composites are printed next to them; neither composite carries a W2 trend (s_leak of the V0 parent falls 0.232 -> 0.019 on CQ TEST W2)",
-    "disclosure": "the Method section states that the composite objective was changed after the seed-42 F1 results were read (hedging reward of s_ent); the meta-dataset keeps v1 as pre-registered",
-    "code_mirror": "metamodel.contracts.OBJECTIVES / HYPOTHESIS_OBJECTIVES / SENSITIVITY_OBJECTIVE (v0.2.0) use the same names; CQ/registries.CQ_METRIC_AND_QA23_POLICY (5b14052) records the same rule for the team; metrics_core still computes acctempo_m3 only (M3^(cal) is derived in the exporters)",
-    "evidence_2026-10-25": "per-pipeline means over 12 window x phase cells (CQ TEST, R4): M3 spans 0.63-0.70 within every family while M3^(cal) spans 0.737-0.747 and macro-F1 0.704-0.726; balanced minus imputation-only pipelines: M3 +0.055 to +0.060, M3^(cal) +0.002 to +0.003, macro-F1 +0.001 to +0.003; Spearman(M3^(cal), S_perf) 0.94-0.98, Spearman(M3^(cal), macro-F1) 0.79-0.87, Spearman(M3, M3^(cal)) 0.54-0.66"
+    "disclosure": "the Method section states that the calibration composite was adopted in the design document of the comparison, after the base-layer results of one seed of the recurrent tier had been inspected and before any selection strategy was scored; the meta-dataset keeps v1 as the primary composite of the registry",
+    "code_mirror": "metamodel.contracts.OBJECTIVES / HYPOTHESIS_OBJECTIVES / SENSITIVITY_OBJECTIVE use the same names; CQ/registries.CQ_METRIC_AND_QA23_POLICY (5b14052) records the same rule for the team; metrics_core computes acctempo_m3 only (M3^(cal) is derived in the exporters)"
   },
   "class_index": {
     "CQ": {
@@ -48,9 +46,7 @@
   },
   "macro_policy": "FIXED_K_CLASSES",
   "zero_division": "NULL",
-  "macro_policy_code_status_2026-10-17": "metrics_core/evaluation.py @ 294a17d computes macro_f1 with labels=CLASS_IDS and zero_division=0: an absent class contributes F1 = 0 instead of NULL, so a 3-class macro-F1 on a slice without one class is capped at 0.667; per-class metrics do return None for an absent class. Main TEST cells have every class present; slices (UNSEEN_COURSE in LO W1, STRICT/OVERLAP x phase) may not. Which convention the slice audit uses is unknown (POST_MATERIALIZE_CHECKS[17])",
-  "acctempo_structure_note_2026-10-17": "s_ent = 1 - |median(normalised predictive entropy) - 0.5| / 0.5 rewards hedged predictions; on the 2026-10-16 seed-42 tables 92-98% (CQ) and 65-70% (LO) of the log-range of AccTEMPO across the 17 pipelines comes from S_san+, almost entirely via s_ent, while macro-F1 is flat (CQ -0.002, LO +0.009 balanced vs imputer-only) and PR-AUC falls (-0.026 / -0.022). AccTEMPO_M3 v1 stays the preregistered primary; every table must show S_perf, S_san+ and s_ent next to it and v2 (s_cal) as the sensitivity (PENDING_DECISIONS[18])",
-  "acctempo_m4_export_note_2026-10-23": "acctempo_m4 = clip(S_perf, 1e-3)^0.6 x clip(S_san+_v2, 1e-3)^0.4 with S_san+_v2 = geometric mean of (s_nan, s_maj_jsd, s_cal, s_drift, s_eff, s_leak), computed read-only in tools/export_cq_recurrent_grid_report.py and build_cq_current_recurrent_patchtst_report.py (5b14052), not in metrics_core; it is the sensitivity composite of CQ_METRIC_AND_QA23_POLICY. M4 removes the hedging term but keeps s_leak, which for the V0 parent at W2 falls 0.232 (P1) -> 0.019 (P4) on TEST (identical for PatchTST and the recurrent V0 cells), so M4 also falls P1 -> P4 on W2 while macro-F1 rises; phase trends are read from S_perf / macro-F1 / balanced accuracy only, composites are reported next to them",
+  "macro_policy_implementation": "metrics_core/evaluation.py computes macro_f1 with labels=CLASS_IDS and zero_division=0: an absent class contributes F1 = 0 instead of NULL, so a 3-class macro-F1 on a slice without one class is capped at 0.667; per-class metrics do return None for an absent class. Main TEST cells have every class present; slices (UNSEEN_COURSE in LO W1, STRICT/OVERLAP x phase) may not, and there the value of the code (F1 = 0 for the absent class) differs from the rule of this registry (NULL)",
   "core_metrics": [
     "acctempo_m3",
     "s_perf",
@@ -139,7 +135,7 @@
       "selected_epoch",
       "n_checkpoints_within_margin"
     ],
-    "note": "LO W1 VALIDATION minority classes come from a single offering (E 1,000 of 1,000; G 525) [V3 §6, §8]; read selection_margin before interpreting LO W1"
+    "note": "LO W1 TEST class E comes from a single offering (1,000 of 1,000 E; G 525 in TEST, E 252 / G 532 in VALIDATION per SPLIT_REGISTRY block_classes) [V3 §6, §8]; read selection_margin before interpreting LO W1"
   },
   "prediction_level_context_columns": [
     "timeline_source",

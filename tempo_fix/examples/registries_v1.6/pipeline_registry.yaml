@@ -151,7 +151,7 @@
     radius: 0.092
     radius_space: scaled_numeric_model_input
     fallback_audit: fallback_nearest_neighbour_rate recorded per run; > 0.50 raises
-      a warning in the ledger (radius too small for that class), see POST_MATERIALIZE_CHECKS[5]
+      a warning in the ledger (radius too small for that class)
     source: '[RT] BALANCERS.RADIUS_SMOTE; supersedes PLAN v1.6 radius_quantile 0.5'
     sampling_strategy_id: IR10_K10
     type: IR_TARGET_WITH_CAP
@@ -162,7 +162,7 @@
     decided_on: '2026-09-27'
     basis: Phuong_an_sampling_strategy.docx; tempo_fix.sampling.plan_targets
   imputer_params_hash: d7bb62a0e727f588d06f19740256007d8c86f8186a71a97d947b5e79eeef6c98
-  balancer_params_hash: 25adddf00bccd9d3df032d2168aa315204dcba23cc0d6f55c81b024dd08c5772
+  balancer_params_hash: 71fd8eccb53e01440a6891e6870899d956964b45810bc9149c1b911183335cd1
 - pipeline_id: V5
   pipeline_name: V5-Mean
   imputer: MEAN
@@ -285,7 +285,7 @@
     radius: 0.092
     radius_space: scaled_numeric_model_input
     fallback_audit: fallback_nearest_neighbour_rate recorded per run; > 0.50 raises
-      a warning in the ledger (radius too small for that class), see POST_MATERIALIZE_CHECKS[5]
+      a warning in the ledger (radius too small for that class)
     source: '[RT] BALANCERS.RADIUS_SMOTE; supersedes PLAN v1.6 radius_quantile 0.5'
     sampling_strategy_id: IR10_K10
     type: IR_TARGET_WITH_CAP
@@ -296,7 +296,7 @@
     decided_on: '2026-09-27'
     basis: Phuong_an_sampling_strategy.docx; tempo_fix.sampling.plan_targets
   imputer_params_hash: e63d1f19ce9f73cbad38aa9355b46378c56f47cdf169f03369e50644d1117ccd
-  balancer_params_hash: 25adddf00bccd9d3df032d2168aa315204dcba23cc0d6f55c81b024dd08c5772
+  balancer_params_hash: 71fd8eccb53e01440a6891e6870899d956964b45810bc9149c1b911183335cd1
 - pipeline_id: V9
   pipeline_name: V9-ExtraTrees
   imputer: EXTRATREES
@@ -422,7 +422,7 @@
     radius: 0.092
     radius_space: scaled_numeric_model_input
     fallback_audit: fallback_nearest_neighbour_rate recorded per run; > 0.50 raises
-      a warning in the ledger (radius too small for that class), see POST_MATERIALIZE_CHECKS[5]
+      a warning in the ledger (radius too small for that class)
     source: '[RT] BALANCERS.RADIUS_SMOTE; supersedes PLAN v1.6 radius_quantile 0.5'
     sampling_strategy_id: IR10_K10
     type: IR_TARGET_WITH_CAP
@@ -433,7 +433,7 @@
     decided_on: '2026-09-27'
     basis: Phuong_an_sampling_strategy.docx; tempo_fix.sampling.plan_targets
   imputer_params_hash: f9693199a9db50b6a4b723cc71d092ba1b0b938353e64e71e05f2014c8a0d2bc
-  balancer_params_hash: 25adddf00bccd9d3df032d2168aa315204dcba23cc0d6f55c81b024dd08c5772
+  balancer_params_hash: 71fd8eccb53e01440a6891e6870899d956964b45810bc9149c1b911183335cd1
 - pipeline_id: V13
   pipeline_name: V13-MICE
   imputer: MICE
@@ -565,7 +565,7 @@
     radius: 0.092
     radius_space: scaled_numeric_model_input
     fallback_audit: fallback_nearest_neighbour_rate recorded per run; > 0.50 raises
-      a warning in the ledger (radius too small for that class), see POST_MATERIALIZE_CHECKS[5]
+      a warning in the ledger (radius too small for that class)
     source: '[RT] BALANCERS.RADIUS_SMOTE; supersedes PLAN v1.6 radius_quantile 0.5'
     sampling_strategy_id: IR10_K10
     type: IR_TARGET_WITH_CAP
@@ -576,4 +576,4 @@
     decided_on: '2026-09-27'
     basis: Phuong_an_sampling_strategy.docx; tempo_fix.sampling.plan_targets
   imputer_params_hash: 53eeca62262c2136aab0161611f25f1a721675f0020598f50bf0dce9112c7f09
-  balancer_params_hash: 25adddf00bccd9d3df032d2168aa315204dcba23cc0d6f55c81b024dd08c5772
+  balancer_params_hash: 71fd8eccb53e01440a6891e6870899d956964b45810bc9149c1b911183335cd1
