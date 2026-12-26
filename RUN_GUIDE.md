@@ -68,6 +68,10 @@ Recommended order:
 4. Run the release-specific label/split audits before treating a registry as
    locked.
 
+The comment features of the phase views are built from a comment-events table that carries the sentiment scores. `processing/process_comment.py` writes the comment events without the scores (`sentiment_policy=not_loaded__afelo_presence_only`); `processing/process_comment_scores.py` joins them with the score file on `comment_id` and writes the table of the config key `comment_events_scored`, which is the table the comment features read (for the feature step, point the config key `comment_events_clean` to it). The score file contains comment text and is not redistributed with the repository or the data record; its location is the config key `comment_sentiment_scores` or the environment variable `TEMPO_COMMENT_SENTIMENT_FILE`.
+
+The config key `split.ordering_field` carries the text of the original run log (it contains the word "provisional"). The value is kept unchanged because it reproduces the tables of the temporal-block analysis exactly. The key only serves that analysis step (`analyze_temporal_blocks.py`); the split used in the experiments is the one defined by the split registry, checked by QA22.
+
 The version folders under `views/` and `labels/` are navigation maps. The
 executable entry points remain at the parent directory until a release is
 frozen and all Databricks commands have been migrated together.

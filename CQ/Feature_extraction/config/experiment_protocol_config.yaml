@@ -6,6 +6,8 @@
     "comment_events_clean": "comment_v1/comment_events_clean",
     "comment_enriched": "comment_v1/comments_enriched",
     "comment_unmapped": "comment_v1/comments_unmapped",
+    "comment_events_scored": "comment_v1/comment_events_scored",
+    "comment_sentiment_scores": "comment_sentiment/comments_twitter_roberta_base.json",
     "analysis_base": "split_analysis",
     "feature_base": "features/scenarios",
     "task_feature_base": "tasks",
