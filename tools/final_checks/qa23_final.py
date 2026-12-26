@@ -2,8 +2,8 @@
 """QA23: audit of the link between every input column and the label, per task, window and phase (24 cells).
 Same procedure as the registered check (tempo_fix.feature_dictionary.audit_label_proxy and qa23) on all TRAIN rows of the phase view of each task.
 Dictionary of the run, three grounds, none of which changes the check, its thresholds or its scope:
-  1. ruling 21: CQ, the eight behavioural prefix bases are observed behaviour (review note, as before);
-  2. ruling 67: the per-phase variants of the coverage families (LO: video_catalog_coverage, problem_catalog_coverage, problem_score_catalog_coverage;
+  1. CQ: the eight behavioural prefix bases are observed behaviour (review note, as before);
+  2. LO and CQ: the per-phase variants of the coverage families (LO: video_catalog_coverage, problem_catalog_coverage, problem_score_catalog_coverage;
      CQ: video_catalog_coverage, commented_resource_catalog_coverage) are observed behaviour up to the phase cutoff: is_label_proxy = 0 and a review note;
   3. author review: a review note for the columns listed in the review table (REVIEW_TABLE), by the ground stated in the table; no note for any other column.
 A column at or above the threshold that is not in the review table stays unreviewed: it is listed in qa23_unlisted_columns.csv and its cell fails.
