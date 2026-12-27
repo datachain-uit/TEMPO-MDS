@@ -45,7 +45,7 @@ This repository holds the code that produces the meta-dataset and the meta-level
 
 ## 3. Tests
 
-`python -m pytest tests tempo_fix/tests metamodel/tests -q`. Run of record: `tests/` 118 passed (Python 3.12.1 with `mantis-tsfm` 1.1.0, `zstandard` and `python-docx` installed; the temporary folder needs at least 3 GiB of free space); `tempo_fix/tests` 31 passed; `metamodel/tests` 57 passed (Python 3.12.1, pandas 3.1.0, the environment of the meta-level analysis).
+`python -m pytest tests tempo_fix/tests metamodel/tests -q`. Run of record: `tests/` 118 passed in a full clone with the git history, with the variable `TEMPO_FIX_PARENT` set to the folder that contains `tempo_fix/`; in a clean export of the tree without `.git` (`git archive`) 115 passed and 3 skipped (one test is skipped until `TEMPO_FIX_PARENT` is set, two are skipped with the reason "checkout without the CD3 history") (Python 3.12.1 with `mantis-tsfm` 1.1.0 and its dependencies, `zstandard` and `python-docx` installed; the temporary folder needs at least 3 GiB of free space); `tempo_fix/tests` 31 passed; `metamodel/tests` 57 passed (Python 3.12.1, pandas 3.1.0, the environment of the meta-level analysis).
 
 ## 4. Data and code availability
 
