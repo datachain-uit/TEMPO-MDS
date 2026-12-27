@@ -1,8 +1,8 @@
 # Scripts of `tools/`
 
-`tools/final_checks/` holds the integrity checks and `tools/record_files/` the scripts that build the files of the data record. The other scripts of this folder were written for earlier assemblies of the meta-dataset.
+`tools/final_checks/` holds the integrity checks and `tools/record_files/` the scripts that build the files of the data record. The other scripts of this folder were written during the assembly of the meta-dataset.
 
-**Names in paths and arguments.** The scripts written for earlier assemblies keep the file names of that time in their paths and arguments (frozen-configuration files, lists of sha256 of the packages, the negative-control script). They are kept unchanged: several of them have their sha256 recorded in the README of the folder they belong to, and an edited script would no longer match that record. The files they cite now have the names below.
+**Names in paths and arguments.** These scripts keep, in their paths and arguments, the file names of the time they were written (frozen-configuration files, lists of sha256 of the packages, the negative-control script). They are kept unchanged: several of them have their sha256 recorded in the README of the folder they belong to, and an edited script would no longer match that record. The files they cite now have the names below.
 
 | Name cited by a script | Current name |
 |---|---|
