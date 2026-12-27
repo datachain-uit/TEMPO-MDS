@@ -152,8 +152,8 @@ for it in items:
                 else:
                     row['val_test_key_overlap'] = int(np.intersect1d(hk, other).size)
                 earlier = EARLIER.get((model, w, v, split.upper(), ph))
-                row['earlier_sha256_available'] = earlier is not None
-                row['sha256_equals_earlier'] = (earlier[0] == row['sha256']) if earlier else None
+                row['reference_sha256_available'] = earlier is not None
+                row['sha256_equals_reference'] = (earlier[0] == row['sha256']) if earlier else None
                 rows.append(row); n_ok += 1
     except Exception as e:
         log(f'ERROR in {it["path"]}: {type(e).__name__}: {e}')

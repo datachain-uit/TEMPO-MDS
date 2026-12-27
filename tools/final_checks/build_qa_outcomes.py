@@ -292,7 +292,7 @@ put_df(rv, 'inputs_at_or_above_threshold_review.csv', sha(C['review_table']), 'g
 put_file(C['qa23'] + '/qa23_summary_by_phase.csv', 'qa23_summary_by_phase.csv')
 ok23 = int(S.qa23_ok.sum())
 row('QA23', REL.loc['QA23'].unit, len(S), ok23, len(S) - ok23, 'PASS' if ok23 == len(S) else 'FAIL', ('evidence/qa23_summary_by_phase.csv', sha(E / 'qa23_summary_by_phase.csv')),
-    f"Scope: the 24 task x window x phase cells on all TRAIN rows, with the dictionary of the run (the eight behavioural prefix bases of CQ exempted; the per-phase coverage families treated as behaviour observed up to the cutoff) and the review table (sha256 {sha(C['review_table'])[:16]}… of the file received; the copy in the evidence has the neutral ground label; {len(R)} columns: " +
+    f"Scope: the 24 task x window x phase cells on all TRAIN rows, with the dictionary of the run (the eight behavioural prefix bases of CQ exempted; the per-phase coverage families treated as behaviour observed up to the cutoff) and the review table (sha256 {sha(C['review_table'])[:16]}… of the review table; the copy in the evidence carries the label of the ground of each column; {len(R)} columns: " +
     ', '.join(f'{int(n)} by {g}' for g, n in R.groupby('ground_of_the_review').size().items()) + f'). Columns at or above the threshold: {int(S.n_needs_review.sum())} column-cells; columns at or above the threshold that are not in the review table: {len(U)}; table columns not at or above the threshold in this audit: {int((~R.flagged_in_this_audit).sum())}. Thresholds and scope as registered.',
     C['run_date'], C['code_commit'], name='Kiểm toán liên hệ proxy nhãn')
 
@@ -307,16 +307,16 @@ M1 = OLD.merge(NEW[KEY + ['sha256'] + Q7C + ['qa07_max_abs_sum_err', 'qa07_n_tie
 assert M1.sha256_n.notna().all() and (M1.sha256 == M1.sha256_n).all(), 'the files read for QA07 are not the files read for QA12'
 for c in Q7C + ['qa07_max_abs_sum_err', 'qa07_n_ties']:
     M1[c] = M1[c + '_n']
-ca = [c for c in M1.columns if c.endswith('_sha256_available')][0]; ce = [c for c in M1.columns if c.startswith('sha256_equals_') and c != 'sha256_equals_earlier'][0]
-M1['earlier_sha256_available'] = M1[ca]; M1['sha256_equals_earlier'] = M1[ce]; A1 = M1
+ca = [c for c in M1.columns if c.endswith('_sha256_available')][0]; ce = [c for c in M1.columns if c.startswith('sha256_equals_') and c != 'sha256_equals_reference'][0]
+M1['reference_sha256_available'] = M1[ca]; M1['sha256_equals_reference'] = M1[ce]; A1 = M1
 U_ = pd.concat([RN_of(pd.read_csv(f)) for f in sorted(glob.glob(C['units_dir'] + '/*_qa_files.csv'))], ignore_index=True)
 U_ = U_[~U_.unit.isin(['CQ_RNN_seed42', 'CQ_LSTM_seed42', 'CQ_GRU_seed42', 'CQ_BILSTM_seed42']) & ~((U_.unit == 'CQ_MANTIS_V2_seed42') & (U_.window_id == 'W2'))]
 EARL = pd.read_csv(C['earlier_files'])
-M2 = U_.merge(EARL[KEY + ['sha256']].rename(columns={'sha256': 'earlier_sha256'}), on=KEY, how='left')
-M2['earlier_sha256_available'] = M2.earlier_sha256.notna(); M2['sha256_equals_earlier'] = M2.sha256 == M2.earlier_sha256
+M2 = U_.merge(EARL[KEY + ['sha256']].rename(columns={'sha256': 'reference_sha256'}), on=KEY, how='left')
+M2['reference_sha256_available'] = M2.reference_sha256.notna(); M2['sha256_equals_reference'] = M2.sha256 == M2.reference_sha256
 assert M2.duplicated(KEY).sum() == 0 and A1.duplicated(KEY).sum() == 0 and not (set(map(tuple, A1[KEY].values)) & set(map(tuple, M2[KEY].values)))
 KEEP = KEY + ['bytes', 'sha256', 'n_rows', 'qa07_n_nonfinite_prob', 'qa07_n_prob_out_of_0_1', 'qa07_max_abs_sum_err', 'qa07_n_sum_viol', 'qa07_n_bad_label', 'qa07_n_argmax_mismatch', 'qa07_n_pred_below_max', 'qa07_n_ties',
-              'qa12_split_col_ok', 'qa12_synthetic_like_columns', 'qa12_n_hash_null', 'qa12_n_hash_duplicate', 'qa12_pop_checked', 'qa12_n_not_in_population', 'qa12_pop_coverage', 'val_test_key_overlap', 'earlier_sha256_available', 'sha256_equals_earlier']
+              'qa12_split_col_ok', 'qa12_synthetic_like_columns', 'qa12_n_hash_null', 'qa12_n_hash_duplicate', 'qa12_pop_checked', 'qa12_n_not_in_population', 'qa12_pop_coverage', 'val_test_key_overlap', 'reference_sha256_available', 'sha256_equals_reference']
 ALL = pd.concat([A1.assign(file_set='per-run files')[KEEP + ['file_set']], M2.assign(file_set='per-unit files')[KEEP + ['file_set']]], ignore_index=True)
 ALL['qa07_file_ok'] = (ALL[Q7C] == 0).all(axis=1)
 ALL['qa12_file_ok'] = ((ALL.qa12_n_not_in_population == 0) & (ALL.qa12_n_hash_null == 0) & (ALL.qa12_n_hash_duplicate == 0) & (ALL.qa12_split_col_ok == True) & ALL.qa12_synthetic_like_columns.isna() & (ALL.qa12_pop_checked.astype(str) == 'True'))
@@ -324,7 +324,7 @@ assert len(ALL) == 1836 * 8, len(ALL)
 ef_all = put_df(ALL, 'qa07_qa12_prediction_files.csv', '', 'one row per prediction file (14,688); archive and folder names are not kept; sha256 of each file kept')
 n_all = len(ALL); ok07, ok12 = int(ALL.qa07_file_ok.sum()), int(ALL.qa12_file_ok.sum())
 n_runs_read = int(len(A1) // 8); n_other = len(M2)
-eqv = int(ALL.sha256_equals_earlier.sum()); hasv = int(ALL.earlier_sha256_available.sum())
+eqv = int(ALL.sha256_equals_reference.sum()); hasv = int(ALL.reference_sha256_available.sum())
 vt = ALL[ALL.val_test_key_overlap.notna()]
 scope = (f'Scope: all {F(n_all)} prediction files of the 1,836 runs (8 each: VALIDATION and TEST, four phases), every file read: {F(len(A1))} files of {n_runs_read} runs (204 recurrent runs and 17 MantisV2 runs of CQ seed 42, window W2; file_set "per-run files") and {F(n_other)} files of the other {F(1836 - n_runs_read)} runs (36 units minus those runs; file_set "per-unit files"). '
          f'The sha256 of every file is in evidence/qa07_qa12_prediction_files.csv.')
@@ -387,9 +387,9 @@ assert (dif.recorded_hash_kind == 'sha256_from_file_listing').all() and not (CK.
 row('QA13', 'lần chạy', n13, p13, n13 - p13, st13, ('evidence/qa13_runs.csv', sha(E / 'qa13_runs.csv')),
     f'Scope: all {F(n13)} runs are checked on the stored checkpoints, in two kinds of evidence. Checkpoint sha256 equal to the recorded sha256: {F(eqr)} runs (all {F(len(CK))} runs read here and {len(eq_w2)} of the {len(mm)} MantisV2 W2 runs: {", ".join(eq_w2)}). Recorded sha256 refers to another file: {len(dif)} runs ({dif_rec} recurrent runs of CQ seed 42 and {len(dif_w2)} MantisV2 W2 runs: {", ".join(dif_w2)}). '
     f'Basis of the pass: {F(len(KIND))} runs by the stored verdict ({len(rec)} recurrent runs of CQ seed 42, verdict_final, and {len(mm)} MantisV2 runs of CQ seed 42, window W2, run_pass), which does not test the recorded hash; {F(len(CK))} runs read with qa13_checkpoints.py ({F(fam.get("checkpoint", 0))} recurrent or PatchTST runs and {F(fam.get("mantis_probe", 0))} MantisV2 runs, {CK.unit.nunique()} units). '
-    f'For the {len(dif)} runs whose recorded hash refers to another file, the recorded hash is the hash of the loose file listed for the same cell in the file listing of its stored package (hash kind sha256_from_file_listing), while the checkpoint checked here is the one stored with the run of the data set; the two files were not compared. Columns recorded_sha256 and sha256_equals_recorded of qa13_runs.csv and qa13_recorded_hashes_by_run.csv give the values. '
+    f'For the {len(dif)} runs whose recorded hash refers to another file, the recorded hash is the hash of the loose file listed for the same cell in a listing of the files of the cell (hash kind sha256_from_file_listing), while the checkpoint checked here is the one stored with the run of the data set; the two files were not compared. Columns recorded_sha256 and sha256_equals_recorded of qa13_runs.csv and qa13_recorded_hashes_by_run.csv give the values. '
     f'Limits: a checkpoint does not prove that the predictions were produced from it; the statement "one checkpoint for all four phases" rests on the code of the runner, and it can be tested on the predictions only for MantisV2 runs with stored probabilities ({w2_arg}/{len(mm)} MantisV2 W2 runs and {okp}/{withp} other MantisV2 runs: saved probabilities give the stored predictions by argmax, {w2_arg + okp}/{len(mm) + withp} in all; {nop} MantisV2 runs have no stored probability files, so that comparison is not part of their check). '
-    'The adapter digest is taken from the field of the cell record and is not recomputed from the adapter file; the recorded values of the per-run table are file-listing hashes of the stored packages. '
+    'The adapter digest is taken from the field of the cell record and is not recomputed from the adapter file; the recorded values of the per-run table are file-listing hashes of the cells. '
     'Method for the runs read here: sha256 of the checkpoint is compared with the recorded value; the preprocessing embedded in the checkpoint equals the stored layout of the run and its sha256 equals the one in the manifest; best_epoch in the checkpoint equals the epoch chosen from the training history by the rule of the runner and the value recorded in the manifest (recurrent and PatchTST); for MantisV2 best_epoch equals the cell record, model revision, adapter digest and epoch counts equal the record and the manifest, and the spec digest, encoder digest and backbone pin are the same for all runs of a unit.', C['run_date'], C['code_commit'])
 
 # =============================== QA17: breakdown of the cases that cannot be checked =============
