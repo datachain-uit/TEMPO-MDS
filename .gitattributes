@@ -1,6 +1,8 @@
 metamodel/** -text
 tempo_fix/** -text
 f3_mantis/** -text
+handoff_tempo_fix_tree_sha256.txt -text
+handoff_metamodel_tree_sha256.txt -text
 tools/delivery_20261126/** text eol=lf
 LICENSE -text
 licenses/** -text

@@ -730,13 +730,13 @@ def write_registries(outdir: str) -> Dict[str, str]:
     except Exception:  # pragma: no cover
         yaml = None
     for name, obj in regs.items():
-        with open(os.path.join(outdir, f'{name}.json'), 'w', encoding='utf-8') as f:
+        with open(os.path.join(outdir, f'{name}.json'), 'w', encoding='utf-8', newline='\n') as f:
             json.dump(obj, f, ensure_ascii=False, indent=2)
         if yaml is not None:
-            with open(os.path.join(outdir, f'{name}.yaml'), 'w', encoding='utf-8') as f:
+            with open(os.path.join(outdir, f'{name}.yaml'), 'w', encoding='utf-8', newline='\n') as f:
                 yaml.safe_dump(obj, f, allow_unicode=True, sort_keys=False)
         manifest[name] = sha256_of(obj)
-    with open(os.path.join(outdir, 'registry_manifest.json'), 'w', encoding='utf-8') as f:
+    with open(os.path.join(outdir, 'registry_manifest.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(manifest, f, indent=2)
     return manifest
 

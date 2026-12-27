@@ -1,4 +1,4 @@
-# Python 3.12.1 (CPython, Windows 11 AMD64): environment of record of the meta-level analysis (phase C, 23-24/11/2026)
+# Python 3.12.1 (CPython, Windows 11 AMD64): environment of record of the meta-level analysis
 alembic==1.20.1
 cloudpickle==3.1.2
 colorama==0.4.6
