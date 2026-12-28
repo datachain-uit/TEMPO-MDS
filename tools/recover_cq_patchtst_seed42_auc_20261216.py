@@ -3,7 +3,7 @@ from pathlib import Path
 from datetime import datetime,timezone
 import hashlib,json,os,re,shutil,subprocess,sys,tarfile
 root=Path(__file__).resolve().parents[1];out=root/'work/seed_metrics_recovery_20261216/cq_patchtst_seed42';out.mkdir(parents=True,exist_ok=True)
-drive='1GWiedVROrxp8jvGbd0xmvVmWriZUkpOn';remote='gdrive:CQ/L1_runs/S3_model/seed=42/primary/family=PATCHTST'
+drive='STORAGE_FOLDER_ID_NOT_PUBLISHED';remote='gdrive:CQ/L1_runs/S3_model/seed=42/primary/family=PATCHTST'
 inv=[]
 for p in ('CQ/resuilt/cq_patchtst_v0_v6_full_facts_20261103_r2/source_inventory.json','CQ/resuilt/cq_patchtst_v7_v16_full_facts_20261109_r2/source_inventory.json'):
     inv.extend(x for x in json.loads((root/p).read_text(encoding='utf8')) if 'archive' in x)

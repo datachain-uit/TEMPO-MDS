@@ -4,7 +4,7 @@ from datetime import datetime,timezone
 import hashlib,json,os,shutil,subprocess,sys,tarfile
 root=Path(__file__).resolve().parents[1];out=root/'work/seed_metrics_recovery_20261216/cq_patchtst_seed42';out.mkdir(parents=True,exist_ok=True)
 stage=root/'work/seed_metrics_recovery_20261216/cq_patch_v0_loose_stage';stage.mkdir(parents=True,exist_ok=True)
-drive='1GWiedVROrxp8jvGbd0xmvVmWriZUkpOn'
+drive='STORAGE_FOLDER_ID_NOT_PUBLISHED'
 base='gdrive:CQ/L1_runs/S3_model/seed=42/primary/family=PATCHTST/cq_patchtst_v0_current_20261102/runs/CQ'
 env=os.environ.copy()
 for k in ('OMP_NUM_THREADS','OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','NUMEXPR_NUM_THREADS','LOKY_MAX_CPU_COUNT'):env[k]='1'

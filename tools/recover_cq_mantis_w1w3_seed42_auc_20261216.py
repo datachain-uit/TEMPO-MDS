@@ -3,7 +3,7 @@ from pathlib import Path
 from datetime import datetime,timezone
 import hashlib,json,os,re,shutil,subprocess,sys,tarfile
 root=Path(__file__).resolve().parents[1];out=root/'work/seed_metrics_recovery_20261216/cq_mantis_w1w3_seed42';out.mkdir(parents=True,exist_ok=True)
-drive='1GWiedVROrxp8jvGbd0xmvVmWriZUkpOn'
+drive='STORAGE_FOLDER_ID_NOT_PUBLISHED'
 inv=json.loads((root/'CQ/resuilt/cq_mantis_v2_v0_v16_full_facts_20261109_r3/source_inventory.json').read_text(encoding='utf8'))['archives']
 assert len(inv)==38
 env=os.environ.copy()

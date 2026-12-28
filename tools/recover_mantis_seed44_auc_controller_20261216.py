@@ -5,7 +5,7 @@ import hashlib,json,os,re,shutil,subprocess,sys
 task=sys.argv[1].upper()
 if task not in ('CQ','LO'):raise ValueError('task must be CQ or LO')
 root=Path(__file__).resolve().parents[1];out=root/f'work/seed_metrics_recovery_20261216/{task.lower()}_mantis_seed44';out.mkdir(parents=True,exist_ok=True)
-drive='1GWiedVROrxp8jvGbd0xmvVmWriZUkpOn';date='20261116' if task=='CQ' else '20261118'
+drive='STORAGE_FOLDER_ID_NOT_PUBLISHED';date='20261116' if task=='CQ' else '20261118'
 remote=f'gdrive:{task}/L1_runs/S3_model/seed=44/primary/family=MANTIS_V2/mantis_v2_seed44_exploratory_{date}'
 env=os.environ.copy()
 for k in ('OMP_NUM_THREADS','OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','NUMEXPR_NUM_THREADS','LOKY_MAX_CPU_COUNT'):env[k]='1'

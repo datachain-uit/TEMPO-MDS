@@ -8,7 +8,7 @@ if task not in ('CQ','LO'):raise ValueError('task must be CQ or LO')
 root=Path(__file__).resolve().parents[1]
 out=root/f'work/seed_metrics_recovery_20261216/{task.lower()}_patchtst_seed44';out.mkdir(parents=True,exist_ok=True)
 inv=root/f'work/seed_metrics_recovery_20261216/{task.lower()}_patch_seed44_source_inventory.json'
-drive='1GWiedVROrxp8jvGbd0xmvVmWriZUkpOn'
+drive='STORAGE_FOLDER_ID_NOT_PUBLISHED'
 env=os.environ.copy()
 for k in ('OMP_NUM_THREADS','OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','NUMEXPR_NUM_THREADS','LOKY_MAX_CPU_COUNT'):env[k]='1'
 def log(s):
