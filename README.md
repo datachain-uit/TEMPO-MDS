@@ -45,6 +45,32 @@ This repository holds the code that produces the meta-dataset and the meta-level
 
 **Note on the run manifests.** The key `run_manifest_required` of the split registry lists the fields that the design asked of a run manifest: 18 in `tempo_fix/registries.py` and 10 in `LO/registries.py`. The manifests stored with the 1,836 runs of the base layer hold a part of these fields. 1,562 manifests hold the same ten (`scenario`, `release_id`, `split_version`, `phase_version`, `split_registry_id`, `seed`, `augmentation_seed_policy`, `label_rule_version`, `label_threshold_set`, `model_revision`), and the 274 manifests written by the MantisV2 runner hold two (`release_id`, `seed`). Eight fields are in no manifest. The two lists are kept as they were written.
 
+**Pipeline codes and their settings.** The run manifests record the pipeline code (`pipeline_id` / `parent_pipeline`, or `pipeline` / `parent` in the MantisV2 manifests) and not the settings of the two steps. The settings of each code are those defined in the files of this repository cited in the last column, at the release commit. Imputation is fitted on the TRAIN rows only; balancing is applied to the TRAIN rows only, after imputation, and never to validation or test rows. "Parent" is the imputer-only pipeline of a code (the code itself for V0, V1, V5, V9, V13).
+
+| code (parent) | imputation | balancing | source |
+|---|---|---|---|
+| V0 (V0) | none (no statistical imputer); observed missing values set to 0.0 in raw space before the log transform and the RobustScaler; missingness masks kept | none | `tempo_fix/registries.py` 63-70, 122-154; `imputation_core/variants/v0.py`; `imputation_core/wide_imputation.py` 270-271 |
+| V1 (V1) | median (`SimpleImputer`, strategy median) | none | `imputation_core/variants/median.py`; `LO/registries.py` 51-52, 102-135 |
+| V2 (V1) | median | CDSMOTE: k-means with 5 clusters per minority class, interpolation inside a cluster; rule IR10_K10* | `augmentation_core/cdsmote.py`; `augmentation_core/storage.py` 8-12; `release_core/runtime_config.py` 9, 15 |
+| V3 (V1) | median | SASMOTE (self-inspected adaptive SMOTE, multiclass one-vs-rest): visible_k 16, up to 4 inspectors of 16 trees, uncertainty threshold 0.5; rule IR10_K10* | `augmentation_core/sasmote.py`; `augmentation_core/storage.py` 8-12; `release_core/runtime_config.py` 10-12, 15 |
+| V4 (V1) | median | Radius-SMOTE: radius 0.092 in the scaled model-input space; rule IR10_K10* | `augmentation_core/radius_smote.py`; `augmentation_core/storage.py` 8-12; `release_core/runtime_config.py` 13, 15 |
+| V5 (V5) | mean (`SimpleImputer`, strategy mean) | none | `imputation_core/variants/mean.py`; `LO/registries.py` 51-52 |
+| V6 (V5) | mean | CDSMOTE (as V2) | as V2; `augmentation_core/storage.py` 10 |
+| V7 (V5) | mean | SASMOTE (as V3) | as V3; `augmentation_core/storage.py` 10 |
+| V8 (V5) | mean | Radius-SMOTE (as V4) | as V4; `augmentation_core/storage.py` 10 |
+| V9 (V9) | ExtraTrees chained imputation (`IterativeImputer` with `ExtraTreesRegressor`, 1 tree, max depth 5; 1 chained pass; initial fill median) | none | `imputation_core/variants/extra_trees.py` 15-29; `release_core/runtime_config.py` 6-7 |
+| V10 (V9) | ExtraTrees (as V9) | CDSMOTE (as V2) | as V9 and V2; `augmentation_core/storage.py` 11 |
+| V11 (V9) | ExtraTrees (as V9) | SASMOTE (as V3) | as V9 and V3; `augmentation_core/storage.py` 11 |
+| V12 (V9) | ExtraTrees (as V9) | Radius-SMOTE (as V4) | as V9 and V4; `augmentation_core/storage.py` 11 |
+| V13 (V13) | MICE (`IterativeImputer` with Bayesian ridge, 3 rounds, tolerance 0.001, initial fill constant 0.0, no posterior sampling; fitted on a seeded sample of at most 1,000,000 TRAIN rows, applied to every row) | none | `imputation_core/variants/mice.py` 9-56; `release_core/runtime_config.py` 4-5; `imputation_core/wide_imputation.py` 79-82 |
+| V14 (V13) | MICE (as V13) | CDSMOTE (as V2) | as V13 and V2; `augmentation_core/storage.py` 12 |
+| V15 (V13) | MICE (as V13) | SASMOTE (as V3) | as V13 and V3; `augmentation_core/storage.py` 12 |
+| V16 (V13) | MICE (as V13) | Radius-SMOTE (as V4) | as V13 and V4; `augmentation_core/storage.py` 12 |
+
+\* IR10_K10: for each class c with n_c TRAIN rows and n_max rows in the largest class, the class is raised to n_target = min(max(n_c, ceil(n_max / 10)), 10 * n_c) rows; the largest class is never undersampled (`augmentation_core/contracts.py` 13-15 and 53-65; `release_core/runtime_config.py` 15).
+
+(The codes follow the grid in `tempo_fix/registries.py` `build_pipeline_registry`, lines 122-154: V0, then four imputers V1, V5, V9, V13, each alone and with the three balancers; `RUN_GUIDE.md` lines 113-143 lists the same mapping.)
+
 ## 3. Tests
 
 `python -m pytest tests tempo_fix/tests metamodel/tests -q`. Run of record: `tests/` 118 passed in a full clone with the git history, with the variable `TEMPO_FIX_PARENT` set to the folder that contains `tempo_fix/`; in a clean export of the tree without `.git` (`git archive`) 115 passed and 3 skipped (one test is skipped until `TEMPO_FIX_PARENT` is set, two are skipped with the reason "checkout without the CD3 history") (Python 3.12.1 with `mantis-tsfm` 1.1.0 and its dependencies, `zstandard` and `python-docx` installed; the temporary folder needs at least 3 GiB of free space); `tempo_fix/tests` 31 passed; `metamodel/tests` 57 passed (Python 3.12.1, pandas 3.1.0, the environment of the meta-level analysis).
