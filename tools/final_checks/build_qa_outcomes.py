@@ -8,7 +8,8 @@ Every count of every row (n_units_checked, n_pass, n_fail, status) is computed h
   QA01, QA05, QA09, QA11, QA14, QA15, QA17, QA18, QA20, QA22   the counts are read from the stored output of the check (copied with the transformations listed in EVIDENCE_INDEX.csv);
                         the figures quoted in the notes of these rows are those recorded with the stored output and are not recomputed.
 The counts of a row are compared with the row of the table of the data set recorded before (REL); rows that differ are written to evidence/differences_from_release_table.csv with the reason.
-usage: python build_qa_outcomes.py --cfg CFG.json --out DIR"""
+usage: python build_qa_outcomes.py --cfg CFG.json --out DIR
+Optional config keys for QA16: qa16_evidence (the output table of qa16_record_integrity.py), qa16_run_date, qa16_code_commit; without qa16_evidence the QA16 row stays NOT_RUN."""
 import argparse, glob, hashlib, json, re, shutil
 from pathlib import Path
 import numpy as np, pandas as pd, pyarrow.parquet as pq
@@ -259,6 +260,9 @@ row('QA22', REL.loc['QA22'].unit, n22, n22 - f22, f22, status_of(f22), ev,
     'Scope: the window-level split registries of CQ and LO, not the offering-level source table; the registry does not record a byte hash of the raw source. Method: reuse. The end-time order of the splits (tau_w <= min_evaluation_end) is evaluated two ways (stored flag; recomputed from the dates) for each task x window.')
 r = REL.loc['QA16']
 rows['QA16'] = ['QA16', r['name'], r.layer, r.unit, 0, 0, 0, 'NOT_RUN', '', '', '', '', 'Method: run on the final file set of the data record; the file names of the record are fixed at packaging, so the check is run then.']; DIFF_OK['QA16'] = False
+if C.get('qa16_evidence'):   # QA16 outcome: read from the evidence table of qa16_record_integrity.py (every row compares an expected value with a recomputed one)
+    q16 = pd.read_csv(C['qa16_evidence']); ev16 = put_file(C['qa16_evidence'], 'qa16_integrity.csv'); n16 = len(q16); f16 = int((~q16.match.astype(bool)).sum())
+    row('QA16', 'files', n16, n16 - f16, f16, status_of(f16), ev16, 'Method: run on the final file set of the data record. sha256, row counts and entry lists are recomputed and compared with the values listed in the release folder (SHA256SUMS.txt and manifest), in the two part archives (SHA256SUMS.txt) and in PART_DERIVATION.json: ' + F(n16) + ' comparisons (qa16_integrity.csv): the release files, the hashes and row counts of the two tables, the entry list and the members of both part archives, and the four part tables (hash, rows, columns, rows of the task in the release table). Not hashed here: qa_outcomes.csv and the files that list its hash (PART_MANIFEST.json and SHA256SUMS.txt of each archive), because they hold this outcome; the archives are listed in SHA256SUMS_RECORD.txt. results.zip is outside the scope of this check.', C['qa16_run_date'], C.get('qa16_code_commit', ''))
 
 # =============================== QA21 ====================================================
 K = pd.read_csv(C['qa21'] + '/qa21_a_key_overlap_by_window.csv'); B = pd.read_csv(C['qa21'] + '/qa21_b_train_label_end_vs_tau.csv')
