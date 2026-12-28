@@ -4,7 +4,7 @@ from datetime import datetime,timezone
 import hashlib,json,os,subprocess,sys,tarfile
 root=Path(__file__).resolve().parents[1];out=root/'work/seed_metrics_recovery_20261216/cq_mantis_w1w3_seed42';out.mkdir(parents=True,exist_ok=True)
 stage=root/'work/seed_metrics_recovery_20261216/v0_loose_stage';stage.mkdir(parents=True,exist_ok=True)
-drive='1GWiedVROrxp8jvGbd0xmvVmWriZUkpOn'
+drive='STORAGE_FOLDER_ID_NOT_PUBLISHED'
 base='gdrive:CQ/L1_runs/S3_model/seed=42/primary/family=MANTIS_V2/mantis_v2_seed42_exploratory_20261108/standardized_runs_V0_seed42_20261109/CQ'
 env=os.environ.copy()
 for k in ('OMP_NUM_THREADS','OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','NUMEXPR_NUM_THREADS','LOKY_MAX_CPU_COUNT'):env[k]='1'

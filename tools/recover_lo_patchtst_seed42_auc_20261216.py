@@ -3,7 +3,7 @@ from pathlib import Path
 from datetime import datetime,timezone
 import hashlib,json,os,re,shutil,subprocess,sys,tarfile
 root=Path(__file__).resolve().parents[1];out=root/'work/seed_metrics_recovery_20261216/lo_patchtst_seed42';out.mkdir(parents=True,exist_ok=True)
-drive='1GWiedVROrxp8jvGbd0xmvVmWriZUkpOn';inv=json.loads((root/'LO/resuilt/lo_patchtst_v0_v16_full_facts_20261109_r2/source_inventory.json').read_text(encoding='utf8'))['archives']
+drive='STORAGE_FOLDER_ID_NOT_PUBLISHED';inv=json.loads((root/'LO/resuilt/lo_patchtst_v0_v16_full_facts_20261109_r2/source_inventory.json').read_text(encoding='utf8'))['archives']
 env=os.environ.copy()
 for k in ('OMP_NUM_THREADS','OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','NUMEXPR_NUM_THREADS','LOKY_MAX_CPU_COUNT'):env[k]='1'
 def log(s):
