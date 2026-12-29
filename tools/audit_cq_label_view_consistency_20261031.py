@@ -1,11 +1,12 @@
 """Compare the downloaded CQ labels with release views, without writing inputs."""
+import os
 import io, json, zipfile, glob
 from pathlib import Path
 import pandas as pd
 import pyarrow.parquet as pq
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = Path('G:/My Drive/Jobs/CQ/organized_moved_20261029/input_archives/source_inputs_20261029/_checked_feature_v2')
+BASE = Path(os.environ.get('CD3_JOBS_ROOT', 'data/Jobs')) / 'CQ/organized_moved_20261029/input_archives/source_inputs_20261029/_checked_feature_v2'
 OUT = ROOT / 'CQ/resuilt/cq_label_view_consistency_20261031.json'
 
 def one(pattern):

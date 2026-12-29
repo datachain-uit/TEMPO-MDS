@@ -1,0 +1,25 @@
+check_id,name,unit
+QA01,grid completeness,cells (row keys)
+QA02,pairing with the no-intervention run,rows
+QA03,effect identity,"cells (row x metric) with the after value, the before value and the difference present"
+QA04,decomposition identity,cells (row x metric) with the difference and its two components present
+QA05,metric recomputation from sample-level predictions,units (task x model x seed); the rows of the slice ALL are recomputed from the predictions and compared with the facts table
+QA06,confusion-matrix sums,rows (and the cells of the seen and unseen partition)
+QA07,probability sums,prediction files
+QA08,cell-state accounting,rows x identities with every term present
+QA09,monotone unavailability across phases,"groups (task, regime, window, split, subgroup, model, seed, pipeline) x 4 phases"
+QA10,fixed class counts across phases,"groups of the slice ALL (task, window, split, model, seed, pipeline) x 4 phases"
+QA11,no imputation of unavailable cells,"unavailable cells (input tensors, the five pipelines without balancing, test phases P1 to P3)"
+QA12,synthetic samples in training only,prediction files of the validation and test partitions
+QA13,one checkpoint and one preprocessor for all phases,runs
+QA14,sanity tests of the experimental scenario,rows of the six input checks (hybrid scenario and the two views)
+QA15,seen flags from the training partition,units (task x model x seed)
+QA16,file integrity,files
+QA17,units,columns
+QA18,reason for every null,null cells (the columns of reasons excluded)
+QA19,role for every column,columns
+QA20,unique keys,rows (key of the meta-observation)
+QA21,leakage guard of the preprocessing,conditions of the guard
+QA22,label-time ordering of the split,splits (task x window)
+QA23,audit of inputs associated with the label,cells (2 tasks x 3 windows x 4 phases)
+QA24,run-level invariance,pairs of a run and a run-level column

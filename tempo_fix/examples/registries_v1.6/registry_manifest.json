@@ -1,0 +1,16 @@
+{
+  "registry_revision": "registries_v1_0",
+  "release_specs": "0551d6a62041c9f0958a241d02e850e19b00db04a3f182f5756610a3fc0bee29",
+  "feature_source": "5f49c15c4553252839ba804fe2f8a12388102cac701af338c33967ad67d55496",
+  "pipeline_registry": "daa563205bd37f1134f8ba1a6ed458fc7f157665b7f56faf2caacbc94cf2eaf8",
+  "model_registry": "2365f0ddb6125a4f98725a6450ef83c0ca3b9f1a9a8e619dcc7b654cf951fb9c",
+  "metric_def": "e7cc09a62098784ce47e1c9b6d421964d022706f1e9824d6bac35184724dd6d2",
+  "s_san_formula": "ed0047c5c0d6d35e29235dffe3a7cd118fc87834f3320d13ba142543f733ad10",
+  "acctempo_def": "5c01f8a72e0131b0e31bf5ad9265de76643d10683ab9893484664c1d011663f9",
+  "experiment_seeds": "7985b65338dce9a80d3cab3746a9fd0746f0adb538fefabe076db00a97d43359",
+  "grid_policy": "b56aa693ebdc1e5c0e8de920fd29c461df9ae2fc301c9a7eef107a348cb6680e",
+  "rec_rule": "dbaa6cc6b8a5be0d801fe6c9dd4e9781f7c80c13586c177b169f7e00daff64c8",
+  "label_artifacts": "73fcb1e72ef94907040d97134a6416b0d3fab934391f5756454cb430e2c71914",
+  "split_registry": "d12e3b72f1394aafcd060fcb9c427f29ea360cd4cb703575512b4b5f50cb46c9",
+  "sampling_strategy": "4e8f35a84e2698e701262c1b9f5eb25a9ae34d8ecd24017e12400c6727570599"
+}

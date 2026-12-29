@@ -75,7 +75,7 @@ def main() -> None:
     exclusions = read(proxy_root, "slice_exclusion_reason_summary")
 
     if not all(qa[t].select(pl.col("qa22_ok").all()).item() for t in qa):
-        raise RuntimeError("At least one r2 registry did not pass QA22")
+        raise RuntimeError("At least one registry did not pass QA22")
 
     doc = Document()
     section = doc.sections[0]

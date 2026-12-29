@@ -1,5 +1,6 @@
 """Read-only audit of primary_risk_set in the CQ V0 input used by PatchTST."""
 from __future__ import annotations
+import os
 
 import hashlib
 import json
@@ -12,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'downloads/vastai/CQ_V2_2_clean_grain_seed42'
 RUNS = ROOT / 'CQ/resuilt/cq_patchtst_v0_current_seed42_r21/CQ'
 UPLOAD = ROOT / 'downloads/cq_f2_inputs_r21_upload_receipt.json'
-SOURCE_SCAN = Path('G:/My Drive/Jobs/CQ/organized_moved_20261029/L2_facts/audits_and_evidence/cq_full_prefix_static_audit_20261017/full_scan.json')
+SOURCE_SCAN = Path(os.environ.get('CD3_JOBS_ROOT', 'data/Jobs')) / 'CQ/organized_moved_20261029/L2_facts/audits_and_evidence/cq_full_prefix_static_audit_20261017/full_scan.json'
 OUT = ROOT / 'CQ/resuilt/cq_primary_risk_set_audit_20261031'
 
 

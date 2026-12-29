@@ -5,7 +5,7 @@ import argparse, json, os
 import numpy as np
 import pandas as pd
 
-ROOT=Path(os.getenv('LO_MODELS_ROOT',r'G:\My Drive\Jobs\LO\organized_moved_20261029\L1_runs\S3_model\run_bundles\lo_static_v2_seed42_20261026\models'))
+ROOT=Path(os.getenv('LO_MODELS_ROOT',str(Path(os.environ.get('CD3_JOBS_ROOT', 'data/Jobs'))/'LO/organized_moved_20261029/L1_runs/S3_model/run_bundles/lo_static_v2_seed42_20261026/models')))
 DATA=Path('downloads/vastai/LO_V3_1_clean_grain_seed42/evaluation')
 OUT=Path('LO/resuilt/lo_offering_bootstrap_grid_20261106')
 SALT=Path('downloads/private/lo_grid_prediction_salt')

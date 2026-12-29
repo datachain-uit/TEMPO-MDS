@@ -1,0 +1,28 @@
+{
+  "f1_grid": "17 pipelines x 4 F1 models x 3 windows x 3 seeds per task (612 S3 runs per task); executed in full after the L4 V0/W1 acceptance pilot; the pilot is an acceptance gate, not a shortlist [DEC §3]",
+  "pilot": {
+    "cell": "one V0/W1 RNN run per task on an L4 [RESP step 4]",
+    "gpu": "L4",
+    "acceptance": [
+      "no strict-deterministic CUDA error (P2); recommended: a second identical run to show bitwise-equal metrics",
+      "model_revision == recurrent_shared_phase_v2_4_prefixsafe_epoch50",
+      "feature_layout.json lists the four availability-mask bases as dynamic channels",
+      "model input carries every context__* audit field incl. context__label_threshold_set",
+      "one sanity run completes (s_leak probe on real rows)",
+      "inspect_view_grain.py on the Modal Volume: one row per enrollment in every model_inputs split and TEST prefix view"
+    ]
+  },
+  "promotion_rule": "a cell enters the result tables only after the Volume-level S0/S1 audits and the grain audit of its inputs pass",
+  "legacy_quarantine": {
+    "what": "51 LO cells materialised before the V3.1 release identity and the v2 feature source",
+    "rule": "kept on the Volume for provenance, excluded from every export and every table"
+  },
+  "scheduled_after_core_s0_s3": [
+    "F0 reference models (CQ_PARTIAL_TRIAD, LO_HEURISTIC_PROGRESS_GRADE)",
+    "subgroup job incl. TEMPORAL STRICT/OVERLAP slices",
+    "QA23 on the current-grade group",
+    "VALIDATION AccTEMPO and per-class export",
+    "energy fallback when NVML is unavailable"
+  ],
+  "status": "LOCKED 2026-10-05 [DEC §3]"
+}

@@ -1,9 +1,10 @@
 """Stage identifiable local evidence and record hashes; never claim completeness."""
+import os
 from pathlib import Path
 import hashlib, json, shutil
 
 ROOT = Path(__file__).resolve().parents[1]
-DRIVE = Path('G:/My Drive/Jobs')
+DRIVE = Path(os.environ.get('CD3_JOBS_ROOT', 'data/Jobs'))
 DEST = ROOT/'CQ/resuilt/input/results/R21_evidence_20261031'
 
 def main():

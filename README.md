@@ -1,214 +1,101 @@
-# TEMPO CQ/LO experiment pipeline
+# TEMPO-MDS: A Temporal Meta-Dataset and Pre-Specified Protocol for Evaluating Data-Intervention Selection in Early Multi-Class Prediction
 
-This repository organizes the CQ/LO pipeline for phase-based P1--P4 data
-creation, imputation, class balancing, recurrent-model training, and
-reproducible artifact/fact storage. The two tasks remain separated under
-`CQ/` and `LO/`.
+Each run trains one model on data prepared by one of seventeen data-intervention pipelines, which combine missing-value imputation with class balancing, so the tables record the effect of every pipeline against the no-intervention pipeline of the same situation.
 
-## 1. Source layout
+The meta-dataset has two parts, one for early course-quality prediction (CQ) and one for early learning-outcome prediction (LO). Each part is provided as one archive, and both archives belong to the data record.
 
-```text
-CQ/Feature_extraction/          # CQ: label, feature, split, view, audit
-LO/Feature_extraction_LO/       # LO: label, feature, split, view, audit
-modal_jobs/                     # Modal entry points
-README.md                        # this run guide
-```
+This repository holds the code that produces the meta-dataset and the meta-level analysis. Version `1.0.0-rc.1`; data release `CQ_LO_full_F1F2F3_seeds42_43_44_5subgroups_v1_0`.
 
-## 2. Prerequisites
+## 1. Contents of the repository
 
-Use Python 3.12+ and authenticate the desired Modal account:
-
-```powershell
-python -m modal setup
-python -m modal profile current
-```
-
-The repository never stores a personal Databricks path. In the Databricks job
-or notebook, set the Volume roots before running CQ/LO Spark code:
-
-```python
-import os
-
-os.environ["TEMPO_OUTPUT_BASE"] = "/Volumes/<catalog>/<schema>/<volume>/preprocessed"
-os.environ["TEMPO_RAW_BASE"] = "/Volumes/<catalog>/<schema>/<volume>/raw"
-```
-
-`PROJECT_ROOT` is optional when executing an uploaded `.py` file. For copied
-notebook cells, set it to the repository subproject that contains `common/`:
-
-```python
-os.environ["PROJECT_ROOT"] = "/Workspace/.../CQ/Feature_extraction"
-# or
-os.environ["PROJECT_ROOT"] = "/Workspace/.../LO/Feature_extraction_LO"
-```
-
-Do not commit a filled runtime-path file; keep it in the job/notebook
-environment.
-
-Scripts under `tools/` that read or write the shared result storage with `rclone` take the root folder id of that storage from the environment variable
-`TEMPO_DRIVE_ROOT_ID` (or, where a script has a `--root-id` argument, from that argument). The value is not stored in the repository; a script stops with a message
-when it is not set.
-
-## 3. Stage S0 -- label, split, and phase views (Databricks/Spark)
-
-Run this stage separately for CQ and LO. Upload the relevant
-`CQ/Feature_extraction/` or `LO/Feature_extraction_LO/` folder with its
-`common/`, `config/`, `labels/`, `features/`, and `views/` children intact.
-
-Recommended order:
-
-1. Build the task label from `labels/build_cq_labels.py` or
-   `labels/build_lo_labels.py`.
-2. Build or select the frozen split registry in `views/`.
-3. Materialize the matching phase views and P1--P4 TEST prefixes.
-4. Run the release-specific label/split audits before treating a registry as
-   locked.
-
-The version folders under `views/` and `labels/` are navigation maps. The
-executable entry points remain at the parent directory until a release is
-frozen and all Databricks commands have been migrated together.
-
-Current release contracts:
-
-| Task | `release_id` | Split / phase release | Input feature regime |
-|---|---|---|
-| CQ | `CQ_V2_2` | `v2_2` / `wide_prefix_v2_2` | `CQ_RAW_EARLY` |
-| LO | `LO_V3_1` | `v3_1` / `wide_prefix_v3_1` | `LO_FULL_EARLY` |
-
-## 4. Stage S0 profile and S1 imputation (Modal)
-
-Materialize the input profile once per task after its views are frozen:
-
-```powershell
-python -X utf8 -m modal run .\modal_jobs\imputation_app.py --mode s0 --task CQ --release-id CQ_V2_2 --seed 20260922
-python -X utf8 -m modal run .\modal_jobs\imputation_app.py --mode s0 --task LO --release-id LO_V3_1 --seed 20260922
-```
-
-Then run each input pipeline for each required window. `--test-phase ALL`
-creates P1--P4 TEST prefixes. `fit-sample-rows 0` means all TRAIN rows;
-MICE is normally sampled because it is iterative and expensive.
-
-```powershell
-# V0: deterministic constant fill plus missingness masks
-python -X utf8 -m modal run .\modal_jobs\imputation_app.py --task CQ --release-id CQ_V2_2 --window W1 --test-phase ALL --variant v0 --fit-sample-rows 0 --seed 20260922
-
-# V1, V5, V9: full-TRAIN estimators
-python -X utf8 -m modal run .\modal_jobs\imputation_app.py --task CQ --window W1 --test-phase ALL --variant median      --fit-sample-rows 0 --seed 20260922
-python -X utf8 -m modal run .\modal_jobs\imputation_app.py --task CQ --window W1 --test-phase ALL --variant mean        --fit-sample-rows 0 --seed 20260922
-python -X utf8 -m modal run .\modal_jobs\imputation_app.py --task CQ --window W1 --test-phase ALL --variant extra_trees --fit-sample-rows 0 --seed 20260922
-
-# V13: MICE; transform applies to all rows, fit is sampled.
-python -X utf8 -m modal run .\modal_jobs\imputation_app.py --task CQ --window W1 --test-phase ALL --variant mice --fit-sample-rows 1000000 --seed 20260922
-```
-
-Repeat the commands with `--task LO` and `--window W1`, `W2`, or `W3`. The
-pipeline mapping is fixed:
-
-| Pipeline | Meaning |
+| Path | Content |
 |---|---|
-| `V0` | constant fill + masks |
-| `V1` | median |
-| `V5` | mean |
-| `V9` | ExtraTrees |
-| `V13` | MICE |
+| `CQ/`, `LO/` | The two tasks. Label, feature, split, view and audit builders (`Feature_extraction/`, `Feature_extraction_LO/`), registries and per-task model configuration. |
+| `modal_jobs/` | Modal entry points: imputation, augmentation, recurrent-model training, sanity facts, fact exports. |
+| `imputation_core/`, `augmentation_core/`, `model/`, `metrics_core/`, `release_core/`, `tempo_core/` | Libraries: imputation pipelines (V0, V1, V5, V9, V13), TRAIN-only class balancing (CDSMOTE, SASMOTE, RadiusSMOTE), recurrent models (RNN, LSTM, GRU, BiLSTM) and PatchTST, metric and sanity definitions, release contracts, data-quality metrics. |
+| `f3_mantis/` | Frozen MantisV2 encoder with a shared-phase linear probe (tier F3, registered as exploratory). |
+| `metamodel/` | Package of the meta-level analysis, version 0.3.2, committed unchanged. |
+| `tempo_fix/` | Registries (revision `registries_v1_0`) and the metric/sanity code of the package; committed unchanged, do not edit by hand. |
+| `meta_analysis/` | `README.md`: how the ten meta-model configurations were run (`python -m metamodel.cli run ...`). |
+| `tools/` | Operational scripts: assembly of the meta-dataset, subgroup facts, quality checks, derived metrics, evaluation slices, negative controls, verification of the files of the data record. |
+| `tests/` | Tests of the F3, store and contract code (the other packages carry their own tests under `metamodel/tests/` and `tempo_fix/tests/`). |
+| `config/` | Example runtime-path file; no real path is stored. |
+| `licenses/` | Full text of the licence of the data tables. |
+| Root files | `RUN_GUIDE.md` (stages S0 to S3), `CITATION.cff`, `LICENSE`, `NOTICE`, `DATA-LICENSE.md`, `THIRD_PARTY.md`, `WORKSPACE_LAYOUT.md`, `RELEASE_ASSETS_PLAN.md`, `requirements-meta.txt`, the frozen configurations of the meta-level runs, the hash lists of the packages of the repository. |
 
-## 5. Stage S2 augmentation (TRAIN only)
+**Note on `f3_mantis/`.** The ten files of this folder are kept as they are and are not edited for wording. The docstrings, a comment and two error messages therefore keep references to the internal records of the project: decision and check numbers, the name of an earlier registry revision, and the two sides that wrote and integrated the package. The docstrings of `__init__.py` and `cli.py` also point to a README and a guide that came with the hand-off of the package. These two documents are not part of this repository. The field `scope` of `MANTIS_V2_SPEC` (`f3_mantis/spec.py`) records the plan at the time the specification was frozen. The values of the specification are not edited, because its digest is recorded with every run of the tier. In the analysis of this work, the runs of tier F3 are part of the meta-dataset, and the recommendation groups of the tier are among the groups on which the strategies of the meta-level analysis are compared.
 
-Augmentation reads the full P1--P4 TRAIN sequence from its parent imputation
-run. Validation and all TEST prefixes remain real, unmodified data.
+**Note on `metamodel/`.** The 23 files of this folder are kept as they are and are not edited for wording: the runs of the meta-level analysis were made with exactly these files (`handoff_metamodel_tree_sha256.txt`). The comments and docstrings therefore keep references to the internal records of the project (decision and check numbers, dates of decisions, earlier registry revisions, a patch file that is not part of this repository). `README_metamodel.md` is the development record of the package: it is written in Vietnamese and keeps the version history of the package. The description of the analysis in English is `meta_analysis/README.md`. In the code of this repository, the word "pre-registered" refers to what was fixed in the registries of the project or in the analysis plan before the corresponding runs. The analysis plan was not registered in a public registry.
 
-```powershell
-# Example: CQ/W1, median parent V1, CDSMOTE -> V2
-python -X utf8 -m modal run .\modal_jobs\augmentation_app.py `
-  --task CQ --release-id CQ_V2_2 --window W1 --phase P4 --parent-pipeline V1 --method CDSMOTE --seed 42
+## 2. Reproducing the meta-dataset
 
-# Status check without writing any data
-python -X utf8 -m modal run .\modal_jobs\augmentation_app.py `
-  --mode status_all_windows --task CQ --balance-pipelines V2,V6,V10,V14 --seed 42
-```
+**Environment.** The base runs used Python 3.12 (Modal and rented GPU hosts; for the MantisV2 cells: Python 3.12.16, PyTorch 2.14.1 with CUDA 13.0). The meta-level analysis used Python 3.12.1 (CPython, Windows 11, AMD64), the packages of `requirements-meta.txt`, one thread per process (`OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`, `MKL_NUM_THREADS`, `NUMEXPR_NUM_THREADS`, `LOKY_MAX_CPU_COUNT` set to 1, `PYTHONNOUSERSITE=1`). Scripts that read or write the shared result storage with `rclone` take its root folder id from the environment variable `TEMPO_DRIVE_ROOT_ID`; nothing machine-specific is stored in the repository.
 
-| Parent input | CDSMOTE | SASMOTE | RadiusSMOTE |
-|---|---:|---:|---:|
-| median `V1` | `V2` | `V3` | `V4` |
-| mean `V5` | `V6` | `V7` | `V8` |
-| ExtraTrees `V9` | `V10` | `V11` | `V12` |
-| MICE `V13` | `V14` | `V15` | `V16` |
+**Order of the steps.**
 
-Valid methods are `CDSMOTE`, `SASMOTE`, and `RADIUS_SMOTE`.
+1. *Base runs, three seeds (42, 43, 44), seventeen pipelines, three windows.* Stages S0 to S3 as in `RUN_GUIDE.md` (`modal_jobs/`); recurrent models and PatchTST on rented GPUs with `tools/vastai_train_shared.py`; MantisV2 cells with `tools/run_mantis_grid_zstd_20261109.py`.
+2. *Facts and subgroups.* `tools/subgroups_phaseB/build_subgroup_facts.py` and `tools/subgroups_phaseB/assemble_release_5subgroups_20261122.py` build the table of facts per run, phase and subgroup slice; `tools/r3_assemble_cq.py`, `tools/r3_b2_subgroups_local.py`, `tools/r3_b4_reasons_roles.py`, `tools/r3_legacy_cols.py`, `tools/r3_merge_legacy.py`, `tools/r3_build_release.py` and `tools/r3_finalize_release.py` assemble the tables of the meta-dataset; the cells of MantisV2 CQ/W2 are assembled with `tools/recompute_mantis_w2_all_facts_20261215.py`, `tools/subgroups_phaseB/build_mantis_w2_subgroup_candidate_20261215.py`, `tools/reassemble_r3_mantis_w2_20261215.py`, `tools/repair_mantis_w2_r3_costs_20261215.py`, `tools/patch_r3_mantis_w2_verified_20261216.py` and `tools/combine_r3_verified_20261216.py`.
+3. *Accuracy, weighted F1 and ROC-AUC.* Derived from the stored confusion matrices and predictions with `tools/recover_*_20261216.py`, `tools/roc_auc_*_20261216.py`, `tools/finalize_recovered_seed_metrics_20261216.py` and `tools/build_meta_metric_release_20261216.py`.
+4. *Meta-level analysis.* The ten configurations are frozen in `frozen_configurations.json` (release identifier `CQ_LO_full_F1F2F3_seeds42_43_44_5subgroups_v1_0`, one digest per configuration, issued before the runs); each is run with `python -m metamodel.cli run ... --expect-digest <digest>` from a clean checkout, and the permutation control with `python -m metamodel.cli negative-control --permutations 5` into a separate sub-folder of each run folder, with `metamodel/` as described in `meta_analysis/README.md`.
+5. *Quality checks.* The 24 checks are run by `tools/final_checks/` (`build_qa_outcomes.py` builds the table of outcomes from the evidence files; `qa12_runs.py`, `qa13_checkpoints.py`, `qa21_conditions.py`, `qa21_keys_labels.py`, `qa23_final.py`, `qa_pred_audit.py`, `build_source_catalog.py` and `run_all_qa5.py` produce the evidence); the header of each script names the environment variables that point to the stored inputs.
+6. *Negative controls and slices.* Permutation control with dtype-preserving permutations on the outputs of the meta-level runs: `python -m metamodel.cli negative-control --permutations 5` (see step 4). Evaluation slices: `tools/evaluation_slices_r3_20261218.py` and `tools/evaluation_slices_r3_assemble_20261218.py`.
+7. *Files of the data record.* The two part archives are built and checked with `tools/record_files/build_meta_dataset_split.py` and `tools/record_files/check_meta_dataset_split.py`.
 
-## 6. Stage S3 models and sanity facts
+**Names of the scripts.** Several scripts named above carry a label (`r3`) or a date in their file name. These are the names under which the scripts were written, and they are kept as they are (`tools/README.md`). A label or a date in a file name identifies a script and not a version of the data: this repository describes one data release, `CQ_LO_full_F1F2F3_seeds42_43_44_5subgroups_v1_0`.
 
-Run a single reproducible cell directly:
+**Note on the run manifests.** The key `run_manifest_required` of the split registry lists the fields that the design asked of a run manifest: 18 in `tempo_fix/registries.py` and 10 in `LO/registries.py`. The manifests stored with the 1,836 runs of the base layer hold a part of these fields. 1,562 manifests hold the same ten (`scenario`, `release_id`, `split_version`, `phase_version`, `split_registry_id`, `seed`, `augmentation_seed_policy`, `label_rule_version`, `label_threshold_set`, `model_revision`), and the 274 manifests written by the MantisV2 runner hold two (`release_id`, `seed`). Eight fields are in no manifest. The two lists are kept as they were written.
 
-```powershell
-python -X utf8 -m modal run .\modal_jobs\model_app.py `
-  --task CQ --window W1 --pipeline-id V0 --model-name RNN --seed 42 `
-  --release-id CQ_V2_2
+**Pipeline codes and their settings.** The run manifests record the pipeline code (`pipeline_id` / `parent_pipeline`, or `pipeline` / `parent` in the MantisV2 manifests) and not the settings of the two steps. The settings of each code are those defined in the files of this repository cited in the last column, at the release commit. Imputation is fitted on the TRAIN rows only; balancing is applied to the TRAIN rows only, after imputation, and never to validation or test rows. "Parent" is the imputer-only pipeline of a code (the code itself for V0, V1, V5, V9, V13).
 
-python -X utf8 -m modal run .\modal_jobs\model_sanity_app.py `
-  --task CQ --window W1 --pipeline-id V0 --model-name RNN --seed 42 `
-  --release-id CQ_V2_2
-```
+| code (parent) | imputation | balancing | source |
+|---|---|---|---|
+| V0 (V0) | none (no statistical imputer); observed missing values set to 0.0 in raw space before the log transform and the RobustScaler; missingness masks kept | none | `tempo_fix/registries.py` 63-70, 122-154; `imputation_core/variants/v0.py`; `imputation_core/wide_imputation.py` 270-271 |
+| V1 (V1) | median (`SimpleImputer`, strategy median) | none | `imputation_core/variants/median.py`; `LO/registries.py` 51-52, 102-135 |
+| V2 (V1) | median | CDSMOTE: k-means with 5 clusters per minority class, interpolation inside a cluster; rule IR10_K10* | `augmentation_core/cdsmote.py`; `augmentation_core/storage.py` 8-12; `release_core/runtime_config.py` 9, 15 |
+| V3 (V1) | median | SASMOTE (self-inspected adaptive SMOTE, multiclass one-vs-rest): visible_k 16, up to 4 inspectors of 16 trees, uncertainty threshold 0.5; rule IR10_K10* | `augmentation_core/sasmote.py`; `augmentation_core/storage.py` 8-12; `release_core/runtime_config.py` 10-12, 15 |
+| V4 (V1) | median | Radius-SMOTE: radius 0.092 in the scaled model-input space; rule IR10_K10* | `augmentation_core/radius_smote.py`; `augmentation_core/storage.py` 8-12; `release_core/runtime_config.py` 13, 15 |
+| V5 (V5) | mean (`SimpleImputer`, strategy mean) | none | `imputation_core/variants/mean.py`; `LO/registries.py` 51-52 |
+| V6 (V5) | mean | CDSMOTE (as V2) | as V2; `augmentation_core/storage.py` 10 |
+| V7 (V5) | mean | SASMOTE (as V3) | as V3; `augmentation_core/storage.py` 10 |
+| V8 (V5) | mean | Radius-SMOTE (as V4) | as V4; `augmentation_core/storage.py` 10 |
+| V9 (V9) | ExtraTrees chained imputation (`IterativeImputer` with `ExtraTreesRegressor`, 1 tree, max depth 5; 1 chained pass; initial fill median) | none | `imputation_core/variants/extra_trees.py` 15-29; `release_core/runtime_config.py` 6-7 |
+| V10 (V9) | ExtraTrees (as V9) | CDSMOTE (as V2) | as V9 and V2; `augmentation_core/storage.py` 11 |
+| V11 (V9) | ExtraTrees (as V9) | SASMOTE (as V3) | as V9 and V3; `augmentation_core/storage.py` 11 |
+| V12 (V9) | ExtraTrees (as V9) | Radius-SMOTE (as V4) | as V9 and V4; `augmentation_core/storage.py` 11 |
+| V13 (V13) | MICE (`IterativeImputer` with Bayesian ridge, 3 rounds, tolerance 0.001, initial fill constant 0.0, no posterior sampling; fitted on a seeded sample of at most 1,000,000 TRAIN rows, applied to every row) | none | `imputation_core/variants/mice.py` 9-56; `release_core/runtime_config.py` 4-5; `imputation_core/wide_imputation.py` 79-82 |
+| V14 (V13) | MICE (as V13) | CDSMOTE (as V2) | as V13 and V2; `augmentation_core/storage.py` 12 |
+| V15 (V13) | MICE (as V13) | SASMOTE (as V3) | as V13 and V3; `augmentation_core/storage.py` 12 |
+| V16 (V13) | MICE (as V13) | Radius-SMOTE (as V4) | as V13 and V4; `augmentation_core/storage.py` 12 |
 
-For LO, use `--release-id LO_V3_1`. The release specification, rather than a
-caller-supplied directory or split string, determines the exact input paths.
+\* IR10_K10: for each class c with n_c TRAIN rows and n_max rows in the largest class, the class is raised to n_target = min(max(n_c, ceil(n_max / 10)), 10 * n_c) rows; the largest class is never undersampled (`augmentation_core/contracts.py` 13-15 and 53-65; `release_core/runtime_config.py` 15).
 
-The recommended launcher runs model then sanity for every planned cell and
-records local logs. Start small; `grid` can be expensive.
+(The codes follow the grid in `tempo_fix/registries.py` `build_pipeline_registry`, lines 122-154: V0, then four imputers V1, V5, V9, V13, each alone and with the three balancers; `RUN_GUIDE.md` lines 113-143 lists the same mapping.)
 
-```powershell
-# Official one-cell pilot
-.\modal_jobs\run_model_grid.ps1 -Task CQ -Mode pilot -Seeds 42
+## 3. Tests
 
-# Explicit one-window grid, one model, one seed
-.\modal_jobs\run_model_grid.ps1 `
-  -Task CQ -Mode grid -Windows W1 -Pipelines V0,V1,V5,V9,V13 `
-  -Models RNN -Seeds 42 -ReleaseId CQ_V2_2
-```
+`python -m pytest tests tempo_fix/tests metamodel/tests -q`. Run of record: `tests/` 118 passed in a full clone with the git history, with the variable `TEMPO_FIX_PARENT` set to the folder that contains `tempo_fix/`; in a clean export of the tree without `.git` (`git archive`) 115 passed and 3 skipped (one test is skipped until `TEMPO_FIX_PARENT` is set, two are skipped with the reason "checkout without the CD3 history") (Python 3.12.1 with `mantis-tsfm` 1.1.0 and its dependencies, `zstandard` and `python-docx` installed; the temporary folder needs at least 3 GiB of free space); `tempo_fix/tests` 31 passed; `metamodel/tests` 57 passed (Python 3.12.1, pandas 3.1.0, the environment of the meta-level analysis).
 
-Default recurrent configuration uses L4 GPU, bf16 AMP, maximum 50 epochs,
-early stopping, and seed 42. Valid model names are `RNN`, `LSTM`, `GRU`, and
-`BILSTM`.
+## 4. Data and code availability
 
-## 7. Outputs and verification
+**Source data.** The experiments use the MOOCCubeX dataset (Knowledge Engineering Group, Tsinghua University). The data are obtained from the repository of the dataset, https://github.com/THU-KEG/MOOCCubeX, which is released under GPL-3.0. **The raw data and every table at the level of individual learners are not released again by this work**; readers obtain them from the source.
 
-Artifacts are organized by immutable release:
+**Archive records.** The work is archived in two linked records.
 
-```text
-meta_release=imputation-v1/
-├── L0_registry/  # input/split/schema/environment/run registries
-├── L1_runs/      # immutable imputation, augmentation, model artifacts
-├── L2_facts/     # metrics, sanity, calibration, drift, resource facts
-└── L3_meta/      # later aggregated meta-dataset
-```
+| Record | DOI | Content | Licence |
+|---|---|---|---|
+| Code record, *TEMPO-MDS: code of the temporal meta-dataset and of the meta-level analysis* | https://doi.org/10.5281/zenodo.25481356 | the source code of the tagged version (one zip file) | Apache-2.0 |
+| Data record, *TEMPO-MDS: meta-dataset of data-intervention effects for early multi-class prediction and analysis tables* | https://doi.org/10.5281/zenodo.25480978 | the two archives of the meta-dataset (`meta_dataset_CQ.zip`, `meta_dataset_LO.zip`), the results archive (`results.zip`) and five documents | `GPL-3.0-only` for the tables |
 
-Before comparing pipelines, verify all of the following from each manifest:
+The two DOIs are reserved identifiers of draft records; they resolve only after the records are published.
 
-- matching task, `split_version`, `phase_version`, and label rule;
-- `run_status: SUCCESS` and no remaining numeric nulls after imputation;
-- augmentation has `validation_test_touched: false`;
-- model predictions, probability matrices, confusion matrices, metrics and
-  sanity facts exist for VALIDATION and TEST/P1--P4;
-- compare predictive quality primarily with AccTEMPO, then Macro-F1 and
-  calibration/resource facts.
+**Released tables.** The data release `CQ_LO_full_F1F2F3_seeds42_43_44_5subgroups_v1_0` holds aggregated results of the model runs: metrics per run, phase and subgroup slice, and the experiment configuration of each row. It holds no user, enrollment, course, offering, teacher or school identifier. The number of evaluated samples of each cell is published. The seed-level table has 73,440 rows and 561 columns and the seed-aggregated table has 24,480 rows and 1,797 columns; each of the two archives holds the rows of one task (36,720 and 12,240 rows). Concatenating the tables of the two archives gives the two tables of the meta-dataset. `README_DATA.md` of the data record describes the files, the small class counts and the checks.
 
-Use the dedicated export jobs only after a complete experiment slice:
+**Checking the files.** `SHA256SUMS_RECORD.txt` of the data record lists the sha256 of every file of the record. `handoff_tempo_fix_tree_sha256.txt` and `handoff_metamodel_tree_sha256.txt` list the sha256 of the packages `tempo_fix/` and `metamodel/` in this repository; `sha256sum -c <list>`, run at the repository root, compares the tree with each list.
 
-```powershell
-python -X utf8 -m modal run .\modal_jobs\export_cq_rnn_facts.py
-python -X utf8 -m modal run .\modal_jobs\export_lo_rnn_facts.py
-```
+## 5. Source dataset
 
-## 8. Safe Git workflow
+> Jifan Yu, Yuquan Wang, Qingyang Zhong, Gan Luo, Yiming Mao, Kai Sun, Wenzheng Feng, Wei Xu, Shulin Cao, Kaisheng Zeng, Zijun Yao, Lei Hou, Yankai Lin, Peng Li, Jie Zhou, Bin Xu, Juanzi Li, Jie Tang, and Maosong Sun. 2021. MOOCCubeX: A Large Knowledge-centered Repository for Adaptive Learning in MOOCs. In Proceedings of the 30th ACM International Conference on Information & Knowledge Management (CIKM '21), pages 4643-4652. https://doi.org/10.1145/3459637.3482010
 
-Commit source, contracts, version maps, and Markdown documentation. Do not
-commit Modal downloads, parquet artifacts, logs, credentials, or runtime
-paths.
+## 6. Licences and citation
 
-```powershell
-git add README.md CQ LO modal_jobs
-git status
-```
-
-Review `git status` before every commit, especially after downloads or report
-exports.
+The code is licensed under the Apache License, Version 2.0 (`LICENSE`, `NOTICE`). The released tables follow the terms of the source data and are released under `GPL-3.0-only` (`DATA-LICENSE.md`, full text in `licenses/GPL-3.0.txt`). Third-party components used by the code and their licences are listed in `THIRD_PARTY.md`. To cite this work, see `CITATION.cff`.

@@ -1,0 +1,33 @@
+acctempo_def_version: acctempo_m3_v1.1
+alpha: 0.6
+beta: 0.4
+acctempo_eps_floor: 0.001
+formula: AccTEMPO_M3 = S_perf^0.6 * S_san+_v1^0.4; S_perf = (macroF1 * BA * (MCC+1)/2
+  * (kappa+1)/2)^(1/4); every factor clipped to [1e-3, 1] before the product
+primary_s_san_version: v1
+also_compute:
+- v2
+report_rule: v1 is the primary comparison of the registry; v2 (s_cal = 1 - ECE_15
+  in place of s_ent) is reported only as a calibration sensitivity analysis and never
+  changes the primary ranking [DEC §2]
+mandatory_columns:
+- acctempo_m3
+- s_perf
+- s_san_plus
+- s_nan
+- s_maj_jsd
+- s_ent
+- s_drift
+- s_eff
+- s_leak
+- s_cal
+- s_san_plus_v2
+interpretation_rule: S_san+ is a data/pipeline quality score, not a predictive score;
+  an AccTEMPO difference is reported together with the S_perf difference and the component
+  that drives it [DEC §2]
+bootstrap_rule: S_perf, s_nan, s_maj_jsd, s_ent/s_cal, s_drift recomputed per resample;
+  s_eff, s_leak fixed (run-level)
+decision_status: LOCKED 2026-10-05; primary v1, v2 auxiliary sensitivity [DEC §2]
+paper_mapping: in the paper AccTEMPO_M3^(cal) = acctempo_m4 is the composite objective,
+  S_perf / macro-F1 / balanced accuracy carry trends and rankings, M3 v1 is the sensitivity
+  and the primary composite of the registry of the meta-dataset (decision 18)

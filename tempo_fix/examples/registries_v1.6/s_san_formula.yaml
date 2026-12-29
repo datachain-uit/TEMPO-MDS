@@ -1,0 +1,35 @@
+v1:
+  s_san_formula_version: s_san_v1_jsd_base2_six_components
+  components:
+  - s_nan
+  - s_maj_jsd
+  - s_ent
+  - s_drift
+  - s_eff
+  - s_leak
+  aggregation: geometric_mean
+  s_eps_floor: 0.001
+  jsd_base: 2
+  s_ent: 1 - min(|median(h_i) - 0.5| / 0.5, 1), h_i normalised entropy
+  s_eff: 'run-level: mean of the dynamic mask channels over the REAL TRAIN tensor
+    of the parent imputation input (model_inputs/train.parquet, pooled P1-P4); synthetic
+    rows of a balanced artifact are excluded (real-row contract, s_eff_definition_version
+    model_input_mask_mean_v1) [DEC §2]'
+  s_leak: 1 - 2*max(AUC_probe - 0.5, 0); probe = multinomial logistic regression on
+    the per-phase mask matrix only; fit once on the REAL TRAIN rows pooled over P1-P4
+    (probe_rows_per_phase 0 = all rows) and reused for every (eval_split, phase) slice;
+    record n_fit, n_eval, eval_split (real-row contract) [DEC §2]
+  s_drift_reference: TRAIN real class distribution before balancing (trpool_class_count)
+  s_maj_jsd_reference: true class distribution of the evaluated slice
+v2:
+  s_san_formula_version: s_san_v2_calibration
+  components:
+  - s_nan
+  - s_maj_jsd
+  - s_cal
+  - s_drift
+  - s_eff
+  - s_leak
+  aggregation: geometric_mean
+  s_eps_floor: 0.001
+  s_cal: 1 - ECE_15 (top-label, 15 equal-width bins)

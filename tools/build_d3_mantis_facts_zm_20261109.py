@@ -80,7 +80,7 @@ readme = (OUT / 'README.md').read_text(encoding='utf-8')
     '`run_purpose = EXPLORATORY_CACHE_VALIDATION` on every row. `resource_per_run` has `resource_null_reason` for the rows without hours or energy '
     '(three V0 cells rebuilt from stored probabilities; runs whose NVML sampling was unavailable). Values of every other column are unchanged.\n', encoding='utf-8')
 write_sums(OUT)
-print('facts r2:', before, '->', {c: int(ck[c].notna().sum()) for c in before}, '| null reasons', int(res.resource_null_reason.notna().sum()))
+print('facts:', before, '->', {c: int(ck[c].notna().sum()) for c in before}, '| null reasons', int(res.resource_null_reason.notna().sum()))
 
 # ---- (2) Z_M v2
 ZS = Path('CQ/resuilt/m13b_z_m_delivery_20261108')

@@ -24,7 +24,7 @@ STATIC_FEATURE_CONTRACT["fields"]["primary_risk_set"] = {
 
 # CQ V2.2 closure decisions.  These entries document how the already-locked
 # metrics and QA23 review evidence are read; they do not alter historical
-# model inputs or the preregistered metric calculation.
+# model inputs or the metric calculation of the registry.
 CQ_METRIC_AND_QA23_POLICY = {
     "policy_id": "cq_v2_2_metric_qa23_closure_20261023",
     "acctempo": {
@@ -32,7 +32,7 @@ CQ_METRIC_AND_QA23_POLICY = {
         "paper_phase_trend_metrics": ("s_perf", "f1_macro", "balanced_accuracy"),
         "paper_composite_sensitivity": "acctempo_m4__s_cal_based",
         "rule": (
-            "M3 remains the preregistered primary composite.  Paper phase trends and rankings "
+            "M3 remains the primary composite of the registry.  Paper phase trends and rankings "
             "must not be inferred from M3 alone because its entropy component can decrease as "
             "later-prefix predictions become more certain."
         ),

@@ -1,7 +1,7 @@
 """Read-only approximate folder sizes; skip reparse points and inaccessible files."""
 import os,sys,concurrent.futures
 from pathlib import Path
-targets=[Path(os.path.expandvars(x)) for x in (r'%LOCALAPPDATA%\Google',r'%LOCALAPPDATA%\Temp',r'%LOCALAPPDATA%\Packages',r'%LOCALAPPDATA%\Docker',r'%LOCALAPPDATA%\Programs',r'%LOCALAPPDATA%\Microsoft',r'%LOCALAPPDATA%\pip',r'%LOCALAPPDATA%\uv',r'%LOCALAPPDATA%\npm-cache',r'%LOCALAPPDATA%\pnpm',r'%USERPROFILE%\.cache',r'%USERPROFILE%\.codex',r'%USERPROFILE%\Downloads',r'%USERPROFILE%\AppData\Roaming',r'C:\Windows\Temp',r'C:\ProgramData\Docker')]
+targets=[Path(os.path.expandvars(x)) for x in (r'%LOCALAPPDATA%\Google',r'%LOCALAPPDATA%\Temp',r'%LOCALAPPDATA%\Packages',r'%LOCALAPPDATA%\Docker',r'%LOCALAPPDATA%\Programs',r'%LOCALAPPDATA%\Microsoft',r'%LOCALAPPDATA%\pip',r'%LOCALAPPDATA%\uv',r'%LOCALAPPDATA%\npm-cache',r'%LOCALAPPDATA%\pnpm',r'%USERPROFILE%\.cache',r'%USERPROFILE%\.codex',r'%USERPROFILE%\Downloads',r'%USERPROFILE%\AppData\Roaming',r'%SystemRoot%\Temp',r'%PROGRAMDATA%\Docker')]
 if len(sys.argv)>1:
     targets=[]
     for root in map(Path,sys.argv[1:]):
