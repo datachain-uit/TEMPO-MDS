@@ -150,58 +150,58 @@ def main():
     sec.page_width=Inches(11.7); sec.page_height=Inches(8.3)
     sec.left_margin=sec.right_margin=Inches(.55); sec.top_margin=sec.bottom_margin=Inches(.55)
     normal=doc.styles['Normal']; normal.font.name='Calibri'; normal.font.size=Pt(9.5)
-    title=doc.add_heading('CQ — ĐÁNH GIÁ PATCHTST V0 LAYOUT HIỆN HÀNH',0); title.alignment=WD_ALIGN_PARAGRAPH.CENTER
-    doc.add_paragraph('CQ V2.2 · seed 42 · W1–W3 · P1–P4 · kết quả và audit tải về 31/10/2026')
-    doc.add_heading('1. Kết luận và phạm vi',1)
-    doc.add_paragraph('Ba run V0 đã hoàn tất và có audit hậu kiểm; đây là kết quả seed 42, không đại diện cho độ ổn định giữa các seed. AccTEMPO M3 là độ đo chính; Macro-F1, balanced accuracy và recall theo lớp giúp giải thích hiệu năng. Kết quả TEST mang tính báo cáo, không dùng để chọn hyperparameter.')
+    title=doc.add_heading('CQ — EVALUATION OF PATCHTST V0, CURRENT LAYOUT',0); title.alignment=WD_ALIGN_PARAGRAPH.CENTER
+    doc.add_paragraph('CQ V2.2 · seed 42 · W1–W3 · P1–P4 · results and audit downloaded on 31/10/2026')
+    doc.add_heading('1. Conclusion and scope',1)
+    doc.add_paragraph('The three V0 runs are complete and have a post-hoc audit; these are seed 42 results and do not represent stability across seeds. AccTEMPO M3 is the primary metric; Macro-F1, balanced accuracy and per-class recall help explain performance. TEST results are reported for information and are not used to select hyperparameters.')
     primary=paired[(paired.window_id=='W1') & (paired.eval_split=='TEST') & (paired.phase_id=='P1')].iloc[0]
-    doc.add_paragraph(f"Ở W1/TEST/P1, PatchTST V0 đạt AccTEMPO {fmt(primary.PATCHTST_current)}; RNN/LSTM/GRU/BiLSTM V0 lần lượt đạt {fmt(primary.RNN)}/{fmt(primary.LSTM)}/{fmt(primary.GRU)}/{fmt(primary.BILSTM)}. Chênh lệch nhỏ trong một ô không đủ kết luận model nào tốt hơn trên toàn lưới.")
+    doc.add_paragraph(f"At W1/TEST/P1, PatchTST V0 reaches AccTEMPO {fmt(primary.PATCHTST_current)}; RNN/LSTM/GRU/BiLSTM V0 reach, respectively, {fmt(primary.RNN)}/{fmt(primary.LSTM)}/{fmt(primary.GRU)}/{fmt(primary.BILSTM)}. A small difference in a single cell is not enough to conclude which model is better over the whole grid.")
     w2p4=sanity[(sanity.window_id=='W2') & (sanity.eval_split=='TEST') & (sanity.phase_id=='P4')].iloc[0]
-    doc.add_paragraph(f"W2/TEST/P4 có AccTEMPO {fmt(w2p4.acctempo_m3)}, Macro-F1 {fmt(w2p4.macro_f1)} và s_ent {fmt(w2p4.s_ent)}. Cần đọc hiệu năng và thành phần sanity cùng nhau thay vì chỉ nhìn một điểm tổng hợp.")
-    doc.add_paragraph('Cả ba run dùng layout CQ hiện hành 11 cột static. Pilot PatchTST cũ dùng 12 cột, có timeline_source; mẫu recurrent lịch sử W1/V0 của LSTM/GRU/BiLSTM dùng 13 cột, có timeline_source và split_rule_version. So sánh giữa các layout mang tính mô tả; không quy chênh lệch cho riêng kiến trúc. Counts và support khớp R4, nhưng riêng số lượng không chứng minh từng enrollment trùng nhau.')
-    doc.add_paragraph('Kiểm tra CQ primary_risk_set: materializer gán hằng số 1; full scan ở view xác nhận giá trị này trên TRAIN/VALIDATION và TEST P1–P4. Trong cả 18 model-input V0 thuộc ba window, sau preprocessing cột này và mask đều bằng 0; bản thân cột hằng này không mã hóa thông tin thay đổi theo enrollment. Kiểm tra này không thay thế duyệt các static khác hoặc kiểm tra tiêu chí chọn cohort.')
-    doc.add_paragraph('Trước khi mở 48 ô còn lại: kiểm tra review và contract của các static còn lại, xem kết quả V0 và thống nhất mở lưới. Replay một epoch dùng layout mới không khớp pilot cũ, vì vậy không dùng để xác nhận tái sử dụng ba pilot cũ.')
-    doc.add_heading('2. Contract, tài nguyên và checkpoint',1)
-    doc.add_paragraph('CQ_V2_2 / v2_2 / wide_prefix_v2_2; runner 29da3b2; PRIMARY_GRID; batch 2.048 = 4 × 512; LR 0,001; warm-up 0; không clip; tối đa 50 epoch, patience 5; GPU L4, BF16. Năng lượng là ước lượng GPU bằng NVML, không suy ra CO₂.')
+    doc.add_paragraph(f"W2/TEST/P4 has AccTEMPO {fmt(w2p4.acctempo_m3)}, Macro-F1 {fmt(w2p4.macro_f1)} and s_ent {fmt(w2p4.s_ent)}. Performance and the sanity components need to be read together rather than looking at a single aggregate score.")
+    doc.add_paragraph('All three runs use the current CQ layout with 11 static columns. The old PatchTST pilot used 12 columns, including timeline_source; the historical recurrent W1/V0 samples of LSTM/GRU/BiLSTM used 13 columns, including timeline_source and split_rule_version. Comparisons across layouts are descriptive; the differences are not attributed to the architecture alone. Counts and support match R4, but the counts alone do not prove that each enrollment is the same.')
+    doc.add_paragraph('Check of CQ primary_risk_set: the materializer assigns the constant 1; a full scan at the view confirms this value on TRAIN/VALIDATION and on TEST P1–P4. In all 18 V0 model inputs across the three windows, after preprocessing this column and its mask are both 0; this constant column by itself does not encode information that varies by enrollment. This check does not replace a review of the other static columns or a check of the cohort selection criteria.')
+    doc.add_paragraph('Before opening the remaining 48 cells: check the review and contract of the remaining static columns, review the V0 results and agree on opening the grid. The one-epoch replay using the new layout does not match the old pilot, so it is not used to confirm reuse of the three old pilots.')
+    doc.add_heading('2. Contract, resources and checkpoints',1)
+    doc.add_paragraph('CQ_V2_2 / v2_2 / wide_prefix_v2_2; runner 29da3b2; PRIMARY_GRID; batch 2,048 = 4 × 512; LR 0.001; warm-up 0; no clipping; at most 50 epochs, patience 5; GPU L4, BF16. Energy is a GPU estimate from NVML; CO₂ is not inferred.')
     sel=selection.set_index('window_id')
-    table(doc,['W','TRAIN','VALID','TEST/P','Epoch chọn','Epoch chạy','Score chọn','Margin','Trong margin','Train giờ','GPU kWh'],[
+    table(doc,['W','TRAIN','VALID','TEST/P','Selected epoch','Epochs run','Selected score','Margin','Trong margin','Train hours','GPU kWh'],[
       [r['window'],f"{r['train_rows']:,}",f"{r['validation_rows']:,}",f"{r['test_rows']:,}",r['best_epoch'],r['epochs_run'],fmt(sel.loc[r['window'],'best_score']),fmt(sel.loc[r['window'],'selection_margin']),int(sel.loc[r['window'],'n_checkpoints_within_margin']),fmt(r['train_seconds']/3600,2),fmt(r['energy_gpu_estimated_kwh'],4)] for r in run_records])
-    doc.add_paragraph('W3 chọn epoch 1 và dừng sau epoch 6; validation Macro-F1 trung bình giảm ở epoch 2–3 rồi phục hồi ở epoch 5. Đây là dao động trong một run, chưa đủ để quy nguyên nhân cho optimizer hay khẳng định model kém ổn định trên mọi seed.')
-    doc.add_heading('2.1 Kiểm tra primary_risk_set cho CQ V0',2)
-    doc.add_paragraph('Cột view CQ được gán F.lit(1), không được tính từ nhãn hay cutoff. Wide imputer thực tế giữ cột không có hậu tố này; layout V0 dùng cả cột và missing mask. Audit quét toàn bộ giá trị ở 18 file input và đối chiếu SHA-256 từng file với receipt upload. Giá trị trong tensor đầu vào là 0, mask là 0 trên mọi dòng được quét.')
-    table(doc,['Window','Input','Số dòng','Giá trị sau preprocessing','Missing mask'],[
+    doc.add_paragraph('W3 selects epoch 1 and stops after epoch 6; the mean validation Macro-F1 drops at epochs 2–3 and recovers at epoch 5. This is fluctuation within a single run; it is not enough to attribute a cause to the optimizer or to claim that the model is less stable across all seeds.')
+    doc.add_heading('2.1 Check of primary_risk_set for CQ V0',2)
+    doc.add_paragraph('The CQ view column is assigned F.lit(1); it is not computed from labels or cutoffs. The wide imputer actually keeps the column without this suffix; the V0 layout uses both the column and the missing mask. The audit scans all values in the 18 input files and checks the SHA-256 of each file against the upload receipt. The value in the input tensor is 0 and the mask is 0 on every scanned row.')
+    table(doc,['Window','Input','Rows','Value after preprocessing','Missing mask'],[
       [x['window'],x['split'],f"{x['primary_risk_set']['rows']:,}",str(x['primary_risk_set']['values']),str(x['missing_mask']['values'])] for x in risk_audit['files']])
-    doc.add_paragraph('Kết luận chỉ áp dụng CQ V0 của release và input đã kiểm tra; không suy rộng sang các biến risk-set theo phase của LO hoặc V1–V16. Việc chọn sample sau join nhãn và tính sẵn có của các cột catalog/lịch là các câu hỏi riêng.')
-    doc.add_heading('3. Metrics chính — riêng từng window, split và phase',1)
-    table(doc,['W','Tập','P','N','AccTEMPO M3','Macro-F1','Balanced acc.','S_perf','S_san+ v1'],[
+    doc.add_paragraph('The conclusion applies only to CQ V0 of this release and the inputs checked; it is not extended to the phase-dependent risk-set variables of LO or to V1–V16. The selection of samples after the label join and the availability of the catalog/calendar columns are separate questions.')
+    doc.add_heading('3. Main metrics — separately for each window, split and phase',1)
+    table(doc,['W','Split','P','N','AccTEMPO M3','Macro-F1','Balanced acc.','S_perf','S_san+ v1'],[
       [r.window_id,r.eval_split,r.phase_id,f'{int(r.n_eval_samples):,}',fmt(r.acctempo_m3),fmt(r.macro_f1),fmt(r.balanced_acc),fmt(r.s_perf),fmt(r.s_san_plus)] for r in sanity.itertuples(index=False)])
-    doc.add_heading('4. Sáu thành phần sanity',1)
-    doc.add_paragraph('s_leak được fit một lần trên TRAIN thật của parent V0 theo từng window và đánh giá trên tập thật; s_eff dùng model input của parent. S_san+ v1 là thước đo chất lượng dữ liệu; s_cal / S_san+ v2 là sensitivity.')
-    table(doc,['W','Tập','P','s_nan','s_maj_jsd','s_ent','s_drift','s_eff','s_leak','S_san+'],[
+    doc.add_heading('4. Six sanity components',1)
+    doc.add_paragraph('s_leak is fit once on the real TRAIN of the parent V0 for each window and evaluated on the real set; s_eff uses the parent model input. S_san+ v1 is the data quality measure; s_cal / S_san+ v2 is a sensitivity analysis.')
+    table(doc,['W','Split','P','s_nan','s_maj_jsd','s_ent','s_drift','s_eff','s_leak','S_san+'],[
       [r.window_id,r.eval_split,r.phase_id,fmt(r.s_nan),fmt(r.s_maj_jsd),fmt(r.s_ent),fmt(r.s_drift),fmt(r.s_eff),fmt(r.s_leak),fmt(r.s_san_plus)] for r in sanity.itertuples(index=False)])
-    doc.add_heading('5. Recall, support và khoảng tin cậy từng lớp',1)
-    doc.add_paragraph('CI 95% của recall sử dụng 2.000 lần theo phương pháp stratified_binomial_equivalent_v1 được ghi trong audit. Cờ support nhỏ theo ngưỡng 400. Thứ tự lớp: warning, average, good.')
-    table(doc,['W','Tập','P','Lớp','Support','Recall','CI thấp','CI cao','Precision','F1','Nhỏ'],[
+    doc.add_heading('5. Per-class recall, support and confidence intervals',1)
+    doc.add_paragraph('The 95% CI of recall uses 2,000 repetitions with the method stratified_binomial_equivalent_v1 recorded in the audit. The small-support flag uses a threshold of 400. Class order: warning, average, good.')
+    table(doc,['W','Split','P','Class','Support','Recall','CI low','CI cao','Precision','F1','Small'],[
       [r.window_id,r.eval_split,r.phase_id,r.class_code,f'{int(r.n_support):,}',fmt(r.recall),fmt(r.ci_lower),fmt(r.ci_upper),fmt(r.precision),fmt(r.f1),int(r.small_support_flag)] for r in class_ci.itertuples(index=False)])
-    doc.add_heading('6. So với recurrent V0 — AccTEMPO M3',1)
-    doc.add_paragraph('Bốn họ recurrent là facts R4 seed 42; so sánh cùng W/split/P và V0. Đây là mô tả giữa các kết quả có layout static và runner khác nhau, không phải ablation kiểm soát.')
-    table(doc,['W','Tập','P','PatchTST 11','RNN','LSTM','GRU','BiLSTM'],[
+    doc.add_heading('6. Comparison with recurrent V0 — AccTEMPO M3',1)
+    doc.add_paragraph('The four recurrent families are the R4 facts for seed 42; compared at the same W/split/P and V0. This is a description across results that have different static layouts and runners; it is not a controlled ablation.')
+    table(doc,['W','Split','P','PatchTST 11','RNN','LSTM','GRU','BiLSTM'],[
       [r.window_id,r.eval_split,r.phase_id,fmt(r.PATCHTST_current),fmt(r.RNN),fmt(r.LSTM),fmt(r.GRU),fmt(r.BILSTM)] for r in paired.itertuples(index=False)])
-    doc.add_heading('7. So với PatchTST V0 cũ',1)
-    doc.add_paragraph('Pilot cũ có timeline_source và runner khác; ba ô cũ không được gộp vào lưới layout mới. Replay một epoch W1 đã cho layout hash và ba metric epoch 1 khác nhau khi so với pilot cũ, do đó không chứng minh tương đương hai layout. Khi so cùng run V0 mới với replay một epoch, layout hash, contract và ba metric epoch 1 khớp bit-for-bit; kiểm tra này không thay thế replay toàn bộ prediction hoặc phép so loop cũ–mới.')
-    table(doc,['W','Tập','P','AccTEMPO mới','AccTEMPO cũ','Macro-F1 mới','Macro-F1 cũ','BA mới','BA cũ'],[
+    doc.add_heading('7. Comparison with the old PatchTST V0',1)
+    doc.add_paragraph('The old pilot has timeline_source and a different runner; the three old cells are not merged into the new-layout grid. The W1 one-epoch replay gave a different layout hash and different epoch-1 values for the three metrics compared with the old pilot, so it does not prove that the two layouts are equivalent. When the new V0 run is compared with the one-epoch replay, the layout hash, contract and three epoch-1 metrics match bit-for-bit; this check does not replace a replay of all predictions or a comparison of the old and new loops.')
+    table(doc,['W','Split','P','New AccTEMPO','Old AccTEMPO','New Macro-F1','Old Macro-F1','New BA','Old BA'],[
       [r.window_id,r.eval_split,r.phase_id,fmt(r.acctempo_m3),fmt(r.pilot_acctempo),fmt(r.macro_f1),fmt(r.pilot_macro_f1),fmt(r.balanced_acc),fmt(r.pilot_balanced_acc)] for r in pilot_compare.itertuples(index=False)])
-    doc.add_heading('8. STRICT và OVERLAP',1)
-    doc.add_paragraph('Hai lát chỉ mô tả các tập đánh giá; không thay cohort ALL hoặc quy tắc chọn checkpoint. N và support từng lớp trong audit cần được xem khi diễn giải lát nhỏ.')
+    doc.add_heading('8. STRICT and OVERLAP',1)
+    doc.add_paragraph('The two slices only describe the evaluation sets; they do not replace the ALL cohort or the checkpoint selection rule. The N and per-class support in the audit need to be consulted when interpreting small slices.')
     filtered=slices[slices['slice'].isin(['STRICT','OVERLAP'])]
-    table(doc,['W','Tập','P','Lát','N','Số lớp','Macro-F1','Balanced acc.','AccTEMPO'],[
+    table(doc,['W','Split','P','Slice','N','Number of classes','Macro-F1','Balanced acc.','AccTEMPO'],[
       [r.window_id,r.eval_split,r.phase_id,r.slice,f'{int(r.n_eval_samples):,}',int(r.ev_n_classes_present),fmt(r.macro_f1),fmt(r.balanced_acc),fmt(r.acctempo_m3)] for r in filtered.itertuples(index=False)])
-    doc.add_heading('9. Lịch sử validation từng epoch',1)
-    table(doc,['W','Epoch','Train CE','VALID Macro-F1 TB','VALID CE TB','Train giây','LR cuối'],[
+    doc.add_heading('9. Validation history per epoch',1)
+    table(doc,['W','Epoch','Train CE','VALID Macro-F1 TB','VALID CE TB','Train seconds','Final LR'],[
       [r.window_id,int(r.epoch),fmt(r.train_cross_entropy_mean_p1_p4),fmt(r.validation_macro_f1_mean_p1_p4),fmt(r.validation_cross_entropy_mean_p1_p4),fmt(r.train_seconds,1),fmt(r.learning_rate_end,4)] for r in history.itertuples(index=False)])
-    doc.add_heading('10. Nguồn và giới hạn',1)
-    doc.add_paragraph('Nguồn run: CQ/resuilt/cq_patchtst_v0_current_seed42_r21; audit: CQ/resuilt/cq_patchtst_v0_current_seed42_r21_audit; recurrent R4: Jobs/CQ/organized_moved_20261029/L2_facts/fact_exports/cq_recurrent_allfamilies_grid_r4_20261023. Bảng CSV đi kèm được tạo từ cùng dữ liệu; receipt đã kiểm tra hash ba manifest tải về.')
-    doc.add_paragraph('Audit có 24 dòng sanity, 72 dòng per-class, 216 khoảng bootstrap, 72 lát và ba dòng checkpoint selection; không có prediction NaN/Inf trong audit. Bằng chứng primary_risk_set: CQ/resuilt/cq_primary_risk_set_audit_20261031/audit.json. Cần duyệt availability của các static khác và provenance trước khi mở lưới; hash runner baseline CQ lịch sử hiện chưa khớp lịch sử Git, nên không dùng để tự kết luận tương đương loop trước–sau.')
+    doc.add_heading('10. Sources and limitations',1)
+    doc.add_paragraph('Run source: CQ/resuilt/cq_patchtst_v0_current_seed42_r21; audit: CQ/resuilt/cq_patchtst_v0_current_seed42_r21_audit; recurrent R4: Jobs/CQ/organized_moved_20261029/L2_facts/fact_exports/cq_recurrent_allfamilies_grid_r4_20261023. The accompanying CSV tables are generated from the same data; the receipt has verified the hashes of the three downloaded manifests.')
+    doc.add_paragraph('The audit has 24 sanity rows, 72 per-class rows, 216 bootstrap intervals, 72 slices and three checkpoint selection rows; there are no NaN/Inf predictions in the audit. Evidence for primary_risk_set: CQ/resuilt/cq_primary_risk_set_audit_20261031/audit.json. The availability of the other static columns and the provenance need to be reviewed before opening the grid; the hash of the historical CQ baseline runner does not currently match the Git history, so it is not used to conclude by itself that the old and new loops are equivalent.')
     doc.save(DOC)
     print(json.dumps({'report':str(DOC),'tables':str(OUT),'runs':3,'sanity':len(sanity),'per_class':len(class_ci),'bootstrap':len(boot),'recurrent_comparisons':len(paired),'slices':len(filtered),'max_probability_error':float(sanity.probability_sum_max_abs_error.max())},ensure_ascii=False,indent=2))
 

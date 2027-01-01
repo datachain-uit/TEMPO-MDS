@@ -151,7 +151,7 @@ and used for the selection-margin check, not to shortlist pipelines. F2 is
 also full-grid after its deterministic pilot. F3 MOMENT_SMALL is deferred until
 F2 completes; its registered exploratory subset then requires a frozen-embedding
 cache.
-MOMENT_BASE is deferred from GĐ1. Do not use a TEST report refresh as a reason
+MOMENT_BASE is deferred from the first stage. Do not use a TEST report refresh as a reason
 to rerun S0--S3.
 
 The registered stability policy is `MATCH_MASTER_SEED` (decision of

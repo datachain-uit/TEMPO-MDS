@@ -5,7 +5,7 @@ authors:
   - family-names: Nguyen
     given-names: Thu
     orcid: "https://orcid.org/0000-0002-0571-2117"
-version: 1.0.0-rc.1
+version: 1.0.0-rc.2
 date-released: 2026-12-29
 repository-code: "https://github.com/datachain-uit/TEMPO-MDS"
 license: Apache-2.0

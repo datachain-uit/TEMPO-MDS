@@ -62,7 +62,7 @@ chk = pd.DataFrame([{'item': 'planned_cells', 'value': len(plan)}, {'item': 'uni
 f = put('QA01', pd.concat([chk, bad.assign(item='BAD_CELL').head(200)], ignore_index=True, sort=False), 'detail')
 ok = len(bad) == 0 and N == len(plan) == chk.set_index('item').value['sum_manifest_n_rows_seed_level'] and len(agg) == chk.set_index('item').value['sum_manifest_n_rows_seed_agg'] and runs_planned * 40 == N
 rec('QA01', 'PASS' if ok else 'FAIL', 'cells (row keys)', len(plan), len(plan) - len(bad), len(bad), f,
-    f'Lưới kế hoạch R4 = 7 regime x 4 mô hình x 3 seed ({len(units)} gói unit, {runs_planned} run) x W1-W3 x P1-P4 x {{VALIDATION,TEST}} x 5 subgroup, chỉ V0 = {len(plan)} ô; so từng khóa với bảng seed-level ({N} dòng, mỗi khóa 1 lần), với manifest của từng regime và bảng gộp seed ({len(agg)} dòng).', 'recomputed')
+    f'R4 plan grid = 7 regimes x 4 models x 3 seeds ({len(units)} unit packages, {runs_planned} run) x W1-W3 x P1-P4 x {{VALIDATION,TEST}} x 5 subgroups, V0 only = {len(plan)} cells; every key is compared with the seed-level table ({N} rows, each key exactly once), with the manifest of each regime and with the seed-aggregated table ({len(agg)} rows).', 'recomputed')
 
 # ---- QA02 pairing (V0 only: the "before" row is the row itself)
 METR = sorted({c[:-6] for c in df.columns if c.endswith('_after') and c[:-6] + '_before' in df.columns} - {'run_id'})
@@ -77,13 +77,13 @@ for mm in METR:
     a, b = df[f'{mm}_before'], df[f'{mm}_after']
     addt(f'{mm}_before == {mm}_after (1e-12; NULL pattern equal)', (((a - b).abs() > 1e-12) & a.notna() & b.notna()) | (a.isna() != b.isna()))
 f = put('QA02', pd.DataFrame(tests), 'detail'); nb = int(bad_row.sum())
-rec('QA02', 'PASS' if nb == 0 else 'FAIL', 'rows', N, N - nb, nb, f, f'R4 chỉ có V0, nên dòng before là chính dòng đó: run_id_before = run_id_after = run_id_imp_only, pipeline_before_ref = V0 và {len(METR)} nhóm cột *_before = *_after (<=1e-12, mẫu NULL như nhau). Không có phép ghép với pipeline khác để kiểm.', 'recomputed')
+rec('QA02', 'PASS' if nb == 0 else 'FAIL', 'rows', N, N - nb, nb, f, f'R4 has only V0, so the before row is the row itself: run_id_before = run_id_after = run_id_imp_only, pipeline_before_ref = V0 and {len(METR)} groups of columns *_before = *_after (<=1e-12, same NULL pattern). There is no pairing with another pipeline to check.', 'recomputed')
 
 # ---- QA03 / QA04 (verbatim functions)
 ok, d3 = qa03_delta_identity(df); f = put('QA03', d3, 'detail'); nv = int(d3[['n_violations', 'n_v0_delta_nonzero']].sum().sum())
-rec('QA03', 'PASS' if ok else 'FAIL', 'rows x metrics (after/before/delta)', len(d3) * N, len(d3) * N - nv, nv, f, f'Hàm qa03_delta_identity của repo (khối nguyên bản, sha256 khối {BLOCK_SHA[:12]}), tol 1e-12, {len(d3)} metric, kèm V0 delta = 0.', 'recomputed')
+rec('QA03', 'PASS' if ok else 'FAIL', 'rows x metrics (after/before/delta)', len(d3) * N, len(d3) * N - nv, nv, f, f'Repository function qa03_delta_identity (verbatim block, block sha256 {BLOCK_SHA[:12]}), tol 1e-12, {len(d3)} metrics, plus V0 delta = 0.', 'recomputed')
 ok, d4 = qa04_decomposition(df); f = put('QA04', d4, 'detail'); nv = int(d4.n_violations.sum())
-rec('QA04', 'PASS' if ok else 'FAIL', 'rows x metrics (delta = delta_imp + delta_bal)', len(d4) * N, len(d4) * N - nv, nv, f, f'Hàm qa04_decomposition của repo, tol 1e-12, {len(d4)} metric có delta_imp và delta_bal.', 'recomputed')
+rec('QA04', 'PASS' if ok else 'FAIL', 'rows x metrics (delta = delta_imp + delta_bal)', len(d4) * N, len(d4) * N - nv, nv, f, f'Repository function qa04_decomposition, tol 1e-12, {len(d4)} metrics that have delta_imp and delta_bal.', 'recomputed')
 
 # ---- QA05 / QA15 from unit summaries
 rows = []
@@ -95,9 +95,9 @@ du = pd.DataFrame(rows); f = put('QA05_QA15', du, 'unit_summary_aggregation')
 ok5 = (du.status.str.startswith('PASS') & (du.rows == du.expected_rows) & (du.files_missing == 0) & (du.hash_unmatched == 0) & (du.partition_failures == 0) & (du.all_row_mismatch == 0)).sum()
 ok15 = (du.qa15_violations == 0).sum()
 rec('QA05', 'PASS' if ok5 == len(du) else 'FAIL', 'unit pha B R4 (regime x model x seed)', len(du), ok5, len(du) - ok5, f,
-    'Bằng chứng có sẵn, không chạy lại hôm nay: summary.json của 84 gói unit R4 (bộ dựng build_subgroup_facts.py --regime tính lại dòng ALL từ dự đoán cấp mẫu và so với facts đã nhận trên mọi cột số chung; trạng thái PASS, đủ 96/96 dòng, không thiếu file, không lệch băm, phân hoạch SEEN+UNSEEN = ALL).', 'evidence_from_builder')
+    'Evidence already available, not re-run today: summary.json of the 84 R4 unit packages (the builder build_subgroup_facts.py --regime recomputes the ALL row from the sample-level predictions and compares it with the received facts on every common numeric column; status PASS, 96/96 rows complete, no missing file, no hash mismatch, partition SEEN+UNSEEN = ALL).', 'evidence_from_builder')
 rec('QA15', 'PASS' if ok15 == len(du) else 'FAIL', 'unit pha B R4 (regime x model x seed)', len(du), ok15, len(du) - ok15, f,
-    'Cùng 84 summary.json: qa15_violations = 0 (seen_offering = 0 trên mọi dòng đánh giá); bảng R4 không có cột seen_offering nên không tính lại trên bảng.', 'evidence_from_builder')
+    'Same 84 summary.json: qa15_violations = 0 (seen_offering = 0 on every evaluation row); the R4 table has no seen_offering column, so it is not recomputed on the table.', 'evidence_from_builder')
 
 # ---- QA06 confusion matrices
 def parse_cm(s):
@@ -118,10 +118,10 @@ for (ax, *k), g in cmdf[cmdf.subgroup_axis != 'ALL'].groupby(['subgroup_axis'] +
     if len(g) != 2 or not np.array_equal(g.cm.iloc[0] + g.cm.iloc[1], allm[tuple(k)]): nbadpart += 1
 d6 = pd.DataFrame([{'test': k, 'n_violations': int(v.sum())} for k, v in t.items()] + [{'test': 'SEEN + UNSEEN confusion matrices = ALL (per run, phase, split, axis)', 'n_violations': nbadpart, 'n_checked': npart}])
 f = put('QA06', d6, 'detail'); nbad = int(np.any(np.vstack(list(t.values())), axis=0).sum()) + nbadpart
-rec('QA06', 'PASS' if nbad == 0 else 'FAIL', 'dòng + phân hoạch', N + npart, N + npart - nbad, nbad, f, 'Tổng ma trận nhầm lẫn = n_eval_samples, tổng hàng = c*_support, tổng cột = c*_predicted_count trên mọi dòng; SEEN + UNSEEN = ALL theo từng (regime, mô hình, seed, cửa sổ, pha, tập, trục).', 'recomputed')
+rec('QA06', 'PASS' if nbad == 0 else 'FAIL', 'rows + partitions', N + npart, N + npart - nbad, nbad, f, 'Confusion matrix total = n_eval_samples, row sums = c*_support, column sums = c*_predicted_count on every row; SEEN + UNSEEN = ALL for each (regime, model, seed, window, phase, split, axis).', 'recomputed')
 
 # ---- QA07 not run
-rec('QA07', 'NOT_RUN', 'file dự đoán', 0, 0, 0, '', 'Chưa chạy: kiểm xác suất (tổng 1, miền [0,1], đủ dòng) cần 252 x 8 file dự đoán cấp mẫu (khoảng 28 GB) đã không còn trên máy; bộ dựng subgroup đã đọc các file đó và kiểm tổng ma trận, n_eval và tính lại dòng ALL (xem QA05), nhưng đó không phải phép kiểm xác suất.', 'not_run')
+rec('QA07', 'NOT_RUN', 'prediction files', 0, 0, 0, '', 'Not run: the probability check (sum 1, range [0,1], complete rows) needs 252 x 8 sample-level prediction files (about 28 GB) that are no longer on the machine; the subgroup builder read those files and checked the matrix totals and n_eval and recomputed the ALL row (see QA05), but that is not a probability check.', 'not_run')
 
 # ---- QA08 / QA09 / QA10 : state columns are blank by design
 # real QA08/QA09 on the regimes whose state features were recomputed (tools/r4_s0_regime.py); CQ_ONLY_LABEL_PROXIES has no recomputed state features
@@ -136,8 +136,8 @@ for pre in ('tr_', 'ev_'):
     ex.append({'identity': f'{pre}observed_value >= observed_zero', 'n_violations': int((a.iloc[:, 0] < a.iloc[:, 1]).sum()), 'rows_evaluated': int(a.notna().all(axis=1).sum())})
 d8all = pd.concat([d8.assign(source='repo qa08 tr_/ev_'), d8b.assign(source='repo qa08 trpool_/evpool_'), pd.DataFrame(ex).assign(source='driver supplementary')], ignore_index=True, sort=False)
 f = put('QA08', d8all, 'detail'); nv = int(d8all.n_violations.sum()); nid = len(d8all)
-rec('QA08', 'PASS' if nv == 0 else 'FAIL', 'dòng x đẳng thức, 7/7 regime', Nq * nid, Nq * nid - nv, nv, f,
-    f'Hàm qa08 của repo ({len(d8)} đẳng thức tr_/ev_, {len(d8b)} trpool_/evpool_) + {len(ex)} bổ sung, trên cột trạng thái đã tính lại của cả 7 regime (S0_state_features, S0_state_features_olp). Ô NULL (các cột JSD của CQ_ONLY_LABEL_PROXIES và bốn cột nhóm 3) không tham gia các đẳng thức này.', 'recomputed')
+rec('QA08', 'PASS' if nv == 0 else 'FAIL', 'rows x identities, 7/7 regimes', Nq * nid, Nq * nid - nv, nv, f,
+    f'Repository function qa08 ({len(d8)} identities tr_/ev_, {len(d8b)} trpool_/evpool_) + {len(ex)} supplementary, on the recomputed state columns of all 7 regimes (S0_state_features, S0_state_features_olp). NULL cells (the JSD columns of CQ_ONLY_LABEL_PROXIES and the four group-3 columns) do not take part in these identities.', 'recomputed')
 dqx = dq.copy(); dqx['ev_unavailable_rate'] = dqx.ev_n_cells_unavailable / dqx.ev_n_cells_total
 GK9 = [k for k in GROUP_STATE if k in dqx] + ['model_name', 'seed', 'pipeline_id']
 r9 = []
@@ -145,8 +145,8 @@ for key, g in dqx.groupby(GK9, sort=False, dropna=False):
     g = g.drop_duplicates('phase_id').set_index('phase_id').reindex(PHASE_ORDER); v = g['ev_unavailable_rate'].to_numpy(dtype=float); v = v[~np.isnan(v)]
     r9.append({'group': str(key), 'n_phases_with_value': len(v), 'monotone_ok': bool(np.all(np.diff(v) <= 1e-12)) if len(v) > 1 else True})
 d9 = pd.DataFrame(r9); f = put('QA09', d9, 'detail'); ok9 = bool(d9.monotone_ok.all())
-rec('QA09', 'PASS' if ok9 else 'FAIL', 'nhóm x 4 pha, 7/7 regime', len(d9), int(d9.monotone_ok.sum()), int((~d9.monotone_ok).sum()), f,
-    'ev_unavailable_rate = ev_n_cells_unavailable / ev_n_cells_total (cột không có trong bảng), P1>=P2>=P3>=P4 theo nhóm có model/seed/pipeline.', 'recomputed')
+rec('QA09', 'PASS' if ok9 else 'FAIL', 'groups x 4 phases, 7/7 regimes', len(d9), int(d9.monotone_ok.sum()), int((~d9.monotone_ok).sum()), f,
+    'ev_unavailable_rate = ev_n_cells_unavailable / ev_n_cells_total (column not in the table), P1>=P2>=P3>=P4 per group with model/seed/pipeline.', 'recomputed')
 dfx = df[['feature_regime', 'task', 'window_id', 'cohort', 'eval_split', 'subgroup_axis', 'subgroup_value', 'model_name', 'seed', 'phase_id', 'c0_support', 'c1_support', 'c2_support']].copy()
 GK = ['feature_regime', 'task', 'window_id', 'cohort', 'eval_split', 'subgroup_axis', 'subgroup_value', 'model_name', 'seed']
 r10 = []
@@ -154,16 +154,16 @@ for key, g in dfx.groupby(GK, sort=False):
     vs = set(map(tuple, g[['c0_support', 'c1_support', 'c2_support']].to_numpy())); r10.append({'group': str(key), 'n_phases': len(g), 'distinct_support_vectors': len(vs), 'fixed_ok': len(vs) <= 1})
 d10 = pd.DataFrame(r10); d10['is_ALL_slice'] = d10.group.str.contains("'ALL', 'ALL'"); f = put('QA10', d10, 'detail')
 a10 = d10[d10.is_ALL_slice]; s10 = d10[~d10.is_ALL_slice]; okc = int(a10.fixed_ok.sum())
-rec('QA10', 'PASS' if okc == len(a10) else 'FAIL', 'nhóm lát ALL (regime, window, split, model, seed) x 4 pha', len(a10), okc, len(a10) - okc, f,
-    f'Cohort FIXED: vectơ c*_support giống nhau ở P1-P4 trong mỗi nhóm của lát ALL (hàm qa10 gốc dùng cột ev_class_count_* của bảng trạng thái, để trống ở R4, nên dùng c0/c1/c2_support như bản r3). Lát subgroup SEEN/UNSEEN không cố định theo pha (cờ seen đổi theo pha) nên chỉ báo cáo, không tính vào trạng thái: {int(s10.fixed_ok.sum())}/{len(s10)} nhóm cố định.', 'recomputed')
+rec('QA10', 'PASS' if okc == len(a10) else 'FAIL', 'ALL-slice groups (regime, window, split, model, seed) x 4 phases', len(a10), okc, len(a10) - okc, f,
+    f'Cohort FIXED: the c*_support vector is the same at P1-P4 within each ALL-slice group (the original qa10 uses the ev_class_count_* columns of the state table, which are blank in R4, so c0/c1/c2_support are used as in the r3 version). SEEN/UNSEEN subgroup slices are not fixed across phases (the seen flag changes with the phase), so they are only reported and not counted in the status: {int(s10.fixed_ok.sum())}/{len(s10)} groups fixed.', 'recomputed')
 
 # ---- QA11..QA14
-rec('QA11', 'NOT_RUN', 'ô', 0, 0, 0, '', 'Chưa chạy: cột n_cells_imputed_in_unavailable không có trong bảng và không có số liệu cấp run cho R4.', 'not_run')
-rec('QA12', 'NOT_RUN', 'run / dự đoán', 0, 0, 0, '', 'Chưa chạy: cần cờ mẫu tổng hợp theo dự đoán; R4 chỉ chạy V0 (không có dòng tổng hợp), nhưng không có artefact cấp mẫu nào đã lưu để chứng minh điều đó theo từng dự đoán.', 'not_run')
+rec('QA11', 'NOT_RUN', 'cells', 0, 0, 0, '', 'Not run: the column n_cells_imputed_in_unavailable is not in the table and there is no run-level data for R4.', 'not_run')
+rec('QA12', 'NOT_RUN', 'runs / predictions', 0, 0, 0, '', 'Not run: needs the synthetic-sample flag per prediction; R4 ran only V0 (no synthetic rows), but no sample-level artefact was stored that would prove this prediction by prediction.', 'not_run')
 lay = pd.read_csv(PACK / 'reference/layout_check_per_regime.csv')
 f = put('QA13', lay, 'layout_hash_per_regime')
-rec('QA13', 'NOT_RUN', 'run (P1-P4)', 0, 0, 0, f, f'Chưa chạy: không có băm checkpoint theo từng pha. Bằng chứng một phần đã có (file kèm): mỗi regime có đúng {int(lay.distinct_layout_sha.max())} băm bố cục (feature_layout_sha256) trên 36 lần chạy, tức một tiền xử lý cho mọi pha.', 'not_run')
-rec('QA14', 'NOT_RUN', 'test', 0, 0, 0, '', 'Chưa chạy trên R4: sáu test sanity chạy ngày 05/12 chỉ có phạm vi bảng đặc trưng dùng chung của kịch bản hybrid và hai view của release, không bao R4.', 'not_run')
+rec('QA13', 'NOT_RUN', 'run (P1-P4)', 0, 0, 0, f, f'Not run: there is no checkpoint hash per phase. Partial evidence is available (attached file): each regime has exactly {int(lay.distinct_layout_sha.max())} layout hash(es) (feature_layout_sha256) over 36 runs, i.e. one preprocessing for all phases.', 'not_run')
+rec('QA14', 'NOT_RUN', 'test', 0, 0, 0, '', 'Not run on R4: the six sanity tests run on 05/12 cover only the shared feature table of the hybrid scenario and the two views of the release, not R4.', 'not_run')
 
 # ---- QA16 file integrity
 sums_txt = (PACK / 'SHA256SUMS.txt').read_text(encoding='utf-8').splitlines(); lst = []
@@ -176,10 +176,10 @@ env = {k: v for k, v in os.environ.items() if k != 'RCLONE_CONFIG'}
 r = subprocess.run(['rclone', 'check', str(PACK), 'gdrive:cross_task_meta/work_in_progress/R4_20261212', '--drive-root-folder-id', root_id, '--exclude', 'QA_R4/**'], capture_output=True, text=True, env=env)
 drive_ok = r.returncode == 0; f = put('QA16', d16, 'detail')
 nbad = int((~d16.match).sum()) + len(extra) + (0 if drive_ok else 1)
-rec('QA16', 'PASS' if nbad == 0 else 'FAIL', 'file', len(d16) + 1, len(d16) + 1 - nbad, nbad, f, f'Tính lại sha256 của {len(d16)} file gói R4 và so với SHA256SUMS.txt (file ngoài danh sách: {len(extra)}); rclone check với bản trên Drive (loại thư mục QA_R4): {"khớp" if drive_ok else "KHÔNG khớp"}.', 'recomputed')
+rec('QA16', 'PASS' if nbad == 0 else 'FAIL', 'file', len(d16) + 1, len(d16) + 1 - nbad, nbad, f, f'Recomputed the sha256 of {len(d16)} R4 package files and compared with SHA256SUMS.txt (files outside the list: {len(extra)}); rclone check against the copy on Drive (folder QA_R4 excluded): {"match" if drive_ok else "DO NOT match"}.', 'recomputed')
 
 # ---- QA17 units
-rec('QA17', 'NOT_RUN', 'cột', 0, 0, 0, '', 'Chưa chạy: từ điển cột không có trường đơn vị; không có bảng đơn vị chính thức (giống r2/r3).', 'not_run')
+rec('QA17', 'NOT_RUN', 'columns', 0, 0, 0, '', 'Not run: the column dictionary has no unit field; there is no official unit table (same as r2/r3).', 'not_run')
 
 # ---- QA18
 body = df.drop(columns=['_sg', 'null_reason_map']); arr = body.isna().to_numpy(); cols = list(body.columns); nrm = df.null_reason_map.fillna('{}').to_numpy()
@@ -191,22 +191,22 @@ for s_ in pd.unique(nrm):
 d18 = pd.DataFrame({'column': cols, 'n_null': arr.sum(axis=0), 'n_null_without_reason_exact_key': miss_e, 'n_null_without_reason_wildcard_aware': miss_w}); d18['is_reason_column'] = d18.column.str.endswith('_reason')
 d18 = d18[d18.n_null > 0]; f = put('QA18', d18, 'detail'); dd = d18[~d18.is_reason_column]; nnull = int(dd.n_null.sum()); nb = int(dd.n_null_without_reason_wildcard_aware.sum())
 per_reg = {r_: int(df.loc[df.feature_regime == r_].pipe(lambda x: x[R4S].isna().to_numpy().sum()) if False else 0) for r_ in REGS} if False else None
-rec('QA18', 'PASS' if nb == 0 else 'FAIL', 'ô NULL (loại các cột *_reason)', nnull, nnull - nb, nb, f, f'Mọi ô NULL có khóa trong null_reason_map của dòng (hỗ trợ khóa có ký tự *, như bản r3). Chỉ khớp khóa chính xác: {int(dd.n_null_without_reason_exact_key.sum())} ô thiếu. Gồm cả 54 cột trạng thái để trống theo thiết kế (mã R4_REGIME_STATE_NOT_RECOMPUTED): có lý do, nhưng giá trị không tính.', 'recomputed')
+rec('QA18', 'PASS' if nb == 0 else 'FAIL', 'NULL cells (excluding *_reason columns)', nnull, nnull - nb, nb, f, f'Every NULL cell has a key in the null_reason_map of its row (keys with the * character are supported, as in the r3 version). Exact key match only: {int(dd.n_null_without_reason_exact_key.sum())} cells missing. Includes the 54 state columns left blank by design (code R4_REGIME_STATE_NOT_RECOMPUTED): they have a reason, but the value is not computed.', 'recomputed')
 
 # ---- QA19
 ok19, d19 = qa19_roles(df.drop(columns=['_sg']), DIC); un = DIC[DIC.role == 'UNASSIGNED']
 d19b = pd.concat([d19.assign(kind='column missing or empty role'), un[['column_name', 'block', 'role']].assign(kind='role == UNASSIGNED')], ignore_index=True, sort=False); f = put('QA19', d19b, 'detail')
-rec('QA19', 'PASS' if ok19 and len(un) == 0 else 'FAIL', 'cột', len(DIC), len(DIC) - len(un) - len(d19), len(un) + len(d19), f, f'Từ điển cột r3 (561 cột, 54 cột đã gán vai trò ở B-4) áp cho bảng R4: mọi cột của bảng có vai trò; UNASSIGNED = {len(un)}.', 'recomputed')
+rec('QA19', 'PASS' if ok19 and len(un) == 0 else 'FAIL', 'columns', len(DIC), len(DIC) - len(un) - len(d19), len(un) + len(d19), f, f'r3 column dictionary (561 columns, 54 columns given a role at B-4) applied to the R4 table: every column of the table has a role; UNASSIGNED = {len(un)}.', 'recomputed')
 
 # ---- QA20
 ok20a, d20a = qa20_unique_keys(df); key2 = df.duplicated(['feature_regime', 'model_name', 'seed', 'window_id', 'phase_id', 'eval_split', '_sg'], keep=False)
 f = put('QA20', pd.DataFrame([{'check': 'meta_obs_id duplicates', 'n': len(d20a)}, {'check': 'business key duplicates', 'n': int(key2.sum())}, {'check': 'meta_obs_id in tables of different regimes', 'n': int(df.meta_obs_id.duplicated().sum())}]), 'detail')
-rec('QA20', 'PASS' if ok20a and not key2.any() else 'FAIL', 'dòng', N, N - len(d20a), len(d20a) + int(key2.sum()), f, 'meta_obs_id duy nhất trong từng regime và trên cả 7 bảng gộp (hàm qa20 của repo) và khóa nghiệp vụ (regime, mô hình, seed, cửa sổ, pha, tập, subgroup) duy nhất.', 'recomputed')
+rec('QA20', 'PASS' if ok20a and not key2.any() else 'FAIL', 'rows', N, N - len(d20a), len(d20a) + int(key2.sum()), f, 'meta_obs_id is unique within each regime and across all 7 tables combined (repository function qa20), and the business key (regime, model, seed, window, phase, split, subgroup) is unique.', 'recomputed')
 
 # ---- QA21..QA23
-rec('QA21', 'NOT_RUN', 'dòng / điều kiện', 0, 0, 0, '', 'Chưa chạy cho R4: không có cờ qa_leak_guard_ok trong bảng và artefact cấp run/split cho guard rò rỉ tiền xử lý không có cho các regime (QA21 cũng không thuộc phạm vi r3).', 'not_run')
-rec('QA22', 'NOT_RUN', 'split (task x window)', 0, 0, 0, '', 'Chưa chạy cho R4: R4 dùng đúng đầu vào và phép chia của lưới chính nên không tạo artefact mới; bằng chứng QA22 của đầu vào chưa gắn băm với manifest R4.', 'not_run')
-rec('QA23', 'NOT_RUN', 'phase x task', 0, 0, 0, '', 'Chưa chạy cho R4 (không thuộc phạm vi r3): kiểm toán liên hệ proxy nhãn theo từng regime cần danh sách cột đầu vào theo từng pha; CQ_ONLY_LABEL_PROXIES chủ ý chỉ chứa cột proxy nhãn.', 'not_run')
+rec('QA21', 'NOT_RUN', 'rows / conditions', 0, 0, 0, '', 'Not run for R4: the table has no qa_leak_guard_ok flag and there is no run/split-level artefact for the preprocessing leak guard for the regimes (QA21 is also outside the scope of r3).', 'not_run')
+rec('QA22', 'NOT_RUN', 'split (task x window)', 0, 0, 0, '', 'Not run for R4: R4 uses exactly the inputs and splits of the main grid, so it creates no new artefact; the QA22 evidence of the inputs is not yet tied by hash to the R4 manifest.', 'not_run')
+rec('QA23', 'NOT_RUN', 'phase x task', 0, 0, 0, '', 'Not run for R4 (outside the scope of r3): the audit of the label-proxy linkage per regime needs the list of input columns per phase; CQ_ONLY_LABEL_PROXIES deliberately contains only label-proxy columns.', 'not_run')
 
 # ---- QA24
 ok24, d24 = qa24_run_level_invariants(df)
@@ -215,15 +215,15 @@ EXT = [c for c in ['s_eff_after', 's_eff_before', 's_eff_definition_version', 's
                    'param_count_trainable', 'model_tier', 'variant_role'] if c in df.columns]
 ok24x, d24x = qa24_run_level_invariants(df, cols=EXT); d24c = pd.concat([d24.assign(set='repo RUN_LEVEL_COLS'), d24x.assign(set='extended')], ignore_index=True); f = put('QA24', d24c, 'detail')
 nr = df.run_id_after.nunique()
-rec('QA24', 'PASS' if ok24 and ok24x else 'FAIL', 'run x cột cấp run', nr * len(EXT), nr * len(EXT) - len(d24x), len(d24x), f, f'{len(EXT)} cột cấp run (s_eff, thời gian, năng lượng, tham số) không đổi trong một run ({nr} run) qua pha, tập, subgroup; kèm hàm qa24 gốc (RUN_LEVEL_COLS).', 'recomputed')
+rec('QA24', 'PASS' if ok24 and ok24x else 'FAIL', 'runs x run-level columns', nr * len(EXT), nr * len(EXT) - len(d24x), len(d24x), f, f'{len(EXT)} run-level columns (s_eff, time, energy, parameters) do not change within a run ({nr} runs) across phases, splits and subgroups; plus the original function qa24 (RUN_LEVEL_COLS).', 'recomputed')
 
 # ---- table
-NAMES = {'QA01': ('Lưới đầy đủ', 'assembly R4'), 'QA02': ('Ghép cặp before', 'assembly R4'), 'QA03': ('Đồng nhất Δ', 'assembly R4'), 'QA04': ('Phân rã Δ', 'assembly R4'), 'QA05': ('Tính lại metric', 'facts L2'),
-         'QA06': ('Tổng confusion matrix', 'facts L2'), 'QA07': ('Xác suất', 'facts L2'), 'QA08': ('Kế toán ô', 'profile S0'), 'QA09': ('Unavailable đơn điệu', 'profile S0'), 'QA10': ('Nhãn cố định', 'profile S0'),
-         'QA11': ('Không impute tương lai', 'facts L2'), 'QA12': ('Mẫu tổng hợp chỉ ở TRAIN', 'facts L2'), 'QA13': ('Một checkpoint, một preprocessing', 'facts L2'), 'QA14': ('Sanity tests', 'facts L2'),
-         'QA15': ('Cờ seen', 'facts L2'), 'QA16': ('Toàn vẹn file', 'release file'), 'QA17': ('Đơn vị', 'release file'), 'QA18': ('NULL có lý do', 'assembly R4'), 'QA19': ('Vai trò cột', 'release file'),
-         'QA20': ('Khóa duy nhất', 'assembly R4'), 'QA21': ('Guard rò rỉ tiền xử lý', 'profile S0'), 'QA22': ('Thứ tự thời điểm nhãn của split', 'profile S0'), 'QA23': ('Kiểm toán liên hệ proxy nhãn', 'profile S0'),
-         'QA24': ('Bất biến cấp run', 'assembly R4')}
+NAMES = {'QA01': ('Full grid', 'assembly R4'), 'QA02': ('Before pairing', 'assembly R4'), 'QA03': ('Delta identity', 'assembly R4'), 'QA04': ('Delta decomposition', 'assembly R4'), 'QA05': ('Metric recomputation', 'facts L2'),
+         'QA06': ('Confusion matrix totals', 'facts L2'), 'QA07': ('Probabilities', 'facts L2'), 'QA08': ('Cell accounting', 'profile S0'), 'QA09': ('Unavailable monotone', 'profile S0'), 'QA10': ('Fixed labels', 'profile S0'),
+         'QA11': ('No future imputation', 'facts L2'), 'QA12': ('Synthetic samples only in TRAIN', 'facts L2'), 'QA13': ('One checkpoint, one preprocessing', 'facts L2'), 'QA14': ('Sanity tests', 'facts L2'),
+         'QA15': ('Seen flag', 'facts L2'), 'QA16': ('File integrity', 'release file'), 'QA17': ('Units', 'release file'), 'QA18': ('NULL with reason', 'assembly R4'), 'QA19': ('Column roles', 'release file'),
+         'QA20': ('Unique keys', 'assembly R4'), 'QA21': ('Preprocessing leak guard', 'profile S0'), 'QA22': ('Split label-time ordering', 'profile S0'), 'QA23': ('Label-proxy linkage audit', 'profile S0'),
+         'QA24': ('Run-level invariants', 'assembly R4')}
 commit = git_head(); out = []
 for q in [f'QA{i:02d}' for i in range(1, 25)]:
     r_ = RES[q]; ev = r_['evidence_file']; evs = sha(OUT / ev) if ev else ''

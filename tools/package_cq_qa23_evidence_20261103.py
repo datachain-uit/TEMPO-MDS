@@ -25,11 +25,11 @@ def main():
         target=OUT/dst;target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(src,target)
     summary={'created_at_utc':datetime.now(timezone.utc).isoformat(),'qa23_source_zip':str(ZIP),'qa23_source_sha256':digest(ZIP),'source_crc':'PASS','selected_zip_files_by_group':counts,'selected_zip_files':len(entries),'entries':entries,'scope':'CQ v2.2 QA23 P1–P4; selected original files plus prefix and label/view audit'}
     (OUT/'source_inventory.json').write_text(json.dumps(summary,indent=2)+'\n',encoding='utf8')
-    (OUT/'README.md').write_text('''# CQ QA23 chi tiết — V2.2
+    (OUT/'README.md').write_text('''# CQ QA23 detail — V2.2
 
-Nguồn: qa23_v2_2.zip, trích nguyên văn feature_dictionary_v1, imputer_predictors_cq_raw_early và qa23_summary của P1–P4; zip và từng tệp được kiểm tra CRC/SHA-256. Gói kèm full_scan.json và label_view_consistency.json từ R21. Các kết quả là snapshot audit, không có nghĩa mọi giả định thời điểm sẵn có của metadata đã được chứng minh.
+Source: qa23_v2_2.zip; feature_dictionary_v1, imputer_predictors_cq_raw_early and qa23_summary of P1–P4 were extracted verbatim; the zip and each file were checked by CRC/SHA-256. The package also contains full_scan.json and label_view_consistency.json from R21. The results are audit snapshots; they do not mean that every assumption about the point-in-time availability of the metadata has been proven.
 
-Định nghĩa canonical theo CQ/Feature_extraction/labels/build_cq_labels.py: vector (COELO_personal, AFELO_personal, ACELO_personal); khoảng cách Euclid d tới [1,1,1]; proximity G = 1 - d/sqrt(3). Nhãn warning nếu G < 0,10; average nếu 0,10 ≤ G < 0,30; good nếu G ≥ 0,30. Không quan sát hoặc thành phần không hợp lệ thì null theo lý do loại. Tối đa 200.000 zero-activity warning bị loại theo thứ tự hash xác định. Weighted geometric mean trong code là diagnostic, không thay cho proximity canonical.
+Canonical definition according to CQ/Feature_extraction/labels/build_cq_labels.py: the vector (COELO_personal, AFELO_personal, ACELO_personal); Euclidean distance d to [1,1,1]; proximity G = 1 - d/sqrt(3). The label is warning if G < 0.10; average if 0.10 ≤ G < 0.30; good if G ≥ 0.30. Unobserved or invalid components give null according to the exclusion reason. At most 200,000 zero-activity warning samples are excluded, in a deterministic hash order. The weighted geometric mean in the code is a diagnostic and does not replace the canonical proximity.
 ''',encoding='utf8')
     fs=sorted(p for p in OUT.rglob('*') if p.is_file() and p.name!='sha256sums.txt');(OUT/'sha256sums.txt').write_text(''.join(digest(p)+'  '+p.relative_to(OUT).as_posix()+'\n' for p in fs),encoding='utf8')
     print(json.dumps({k:v for k,v in summary.items() if k!='entries'},indent=2),flush=True)

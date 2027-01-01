@@ -9,7 +9,7 @@ The code of this repository is licensed under the Apache License, Version 2.0 (`
 | Directory | Finding |
 |---|---|
 | `CQ/`, `LO/` | Label, feature, split, view and audit builders and the registries of the two tasks. No marker of external code. `CQ/model/*/config.py` and `LO/model/*/config.py` name pretrained models (section 3). |
-| `tools/` | Operational, audit and delivery scripts. No marker of external code. `tools/m15_3seed/md_to_docx_m4.js` uses the npm package `docx` (MIT), which is not included. Two `.patch` files are differences against this repository's own `metamodel/`. |
+| `tools/` | Operational, audit and delivery scripts. No marker of external code. Two `.patch` files are differences against this repository's own `metamodel/`. |
 | `modal_jobs/` | Entry points of the training jobs. They install the MOMENT library from its public repository at a fixed commit (section 3); no copied code. |
 | `model/` | Recurrent models and a channel-independent PatchTST classifier, written for this project; the PatchTST module follows the published channel-independent contract (Nie et al., 2023) and says so in its text. No marker of copied code. A wrapper for MOMENT calls the MOMENT library (section 3). |
 | `f3_mantis/` | Package written by the writing side of this project (its header says so) and integrated into the repository by the code team. It calls the `mantis-tsfm` library and loads the pretrained MantisV2 weights (section 3). No marker of copied code. |

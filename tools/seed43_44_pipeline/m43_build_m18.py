@@ -42,15 +42,15 @@ print('cells per task/model', cells)
 print('total cells', len(summ), 'epoch rows', len(allh))
 bad = {k: v for k, v in cells.items() if v != 51}
 (OUT / 'README.md').write_text(
-    f"# M-18 — lịch sử huấn luyện seed 43 (F1, F2, F3; CQ và LO)\n\nPhạm vi: 12 họ × 51 ô (3 cửa sổ × 17 pipeline V0–V16) = {len(summ)} ô, {len(allh):,} dòng epoch.\n"
-    "Họ mô hình: RNN, LSTM, GRU, BILSTM (F1), PATCHTST (F2), MANTIS_V2 (F3), cho hai tác vụ CQ và LO. Seed 43.\n\nTệp:\n"
-    "- `m18_training_history_seed43.parquet|csv`: một dòng mỗi epoch (task, window_id, pipeline_id, model_name, seed, epoch và các cột loss, F1 validation, thời gian).\n"
-    "- `m18_training_history_cell_summary_seed43.parquet|csv`: một dòng mỗi ô (số epoch, epoch tốt nhất theo manifest và theo F1 validation, F1 validation tốt nhất, tổng giây train).\n"
-    "- `m43_stream.py`, `m43_build_m18.py`: script tạo gói (đọc `train_history.parquet` nguyên bản trong từng tệp kết quả trên Drive, và `history` của `f3_cell_record.json` với Mantis; không tính lại).\n"
+    f"# M-18 — training history of seed 43 (F1, F2, F3; CQ and LO)\n\nScope: 12 families × 51 cells (3 windows × 17 pipelines V0–V16) = {len(summ)} cells, {len(allh):,} epoch rows.\n"
+    "Model families: RNN, LSTM, GRU, BILSTM (F1), PATCHTST (F2), MANTIS_V2 (F3), for the two tasks CQ and LO. Seed 43.\n\nFiles:\n"
+    "- `m18_training_history_seed43.parquet|csv`: one row per epoch (task, window_id, pipeline_id, model_name, seed, epoch and the loss, validation F1 and time columns).\n"
+    "- `m18_training_history_cell_summary_seed43.parquet|csv`: one row per cell (number of epochs, best epoch according to the manifest and according to validation F1, best validation F1, total train seconds).\n"
+    "- `m43_stream.py`, `m43_build_m18.py`: the scripts that build the package (they read the original `train_history.parquet` in each result file on Drive, and the `history` of `f3_cell_record.json` for Mantis; nothing is recomputed).\n"
     "- `sha256sums.txt`.\n\n"
-    "Ghi chú nguồn: F1 từ `f1_recurrent_seed43_20261110`; PatchTST từ `patchtst_seed43_cells_20261112` (CQ) và `patchtst_seed43_cells_20261114` (LO); Mantis từ `mantis_v2_seed43_exploratory_20261111` (CQ) và `..._20261113` (LO). "
-    "Cột `n_sources` và `sources_identical` cho biết ô nào có hơn một nguồn trên Drive và các nguồn đó có trùng nhau không. Seed 44 sẽ bổ sung khi chạy xong.\n"
-    + (f"\nLưu ý phạm vi: các tổ hợp không đủ 51 ô: {bad}\n" if bad else ''), encoding='utf-8', newline='\n')
+    "Source notes: F1 from `f1_recurrent_seed43_20261110`; PatchTST from `patchtst_seed43_cells_20261112` (CQ) and `patchtst_seed43_cells_20261114` (LO); Mantis from `mantis_v2_seed43_exploratory_20261111` (CQ) and `..._20261113` (LO). "
+    "The columns `n_sources` and `sources_identical` show which cells have more than one source on Drive and whether those sources are identical. Seed 44 will be added when its runs finish.\n"
+    + (f"\nScope note: the combinations that do not have all 51 cells: {bad}\n" if bad else ''), encoding='utf-8', newline='\n')
 for f in ('m43_stream.py', 'm43_build_m18.py'):
     shutil.copy2(Path(f'{M43}') / f, OUT / f)
 lines = []

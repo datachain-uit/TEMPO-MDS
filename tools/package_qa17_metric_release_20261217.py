@@ -20,7 +20,7 @@ report={'status':'PARTIAL','reason':'All nonempty columns and cost checks passed
         'rows':len(combined),'status_counts':{f'{k[0]}:{k[1]}':int(v) for k,v in counts.items()},
         'cost_checks':summary['checks']['cost_cross_checks'],'source_sha256':summary['source_sha256']}
 (out/'qa17_outcome.json').write_text(json.dumps(report,indent=2),encoding='utf8')
-(out/'README.md').write_text('# QA17 – meta-release ứng viên bổ sung độ đo\n\nBảng `qa17_unit_table.csv` gồm 561 cột mức seed và 1.797 cột tổng hợp. Các cột có dữ liệu và kiểm tra chi phí đều đạt. Cột toàn NULL giữ NOT_CHECKABLE; vì vậy kết quả tổng thể ghi PARTIAL, không gán PASS cho cột không kiểm được. Gói chỉ là bằng chứng local, chưa xác nhận bàn giao hoặc nghiệm thu.\n',encoding='utf8')
+(out/'README.md').write_text('# QA17 – candidate meta-release that adds the metrics\n\nThe table `qa17_unit_table.csv` contains 561 seed-level columns and 1,797 aggregate columns. The columns that have data and the cost checks all pass. All-NULL columns keep NOT_CHECKABLE; therefore the overall result is recorded as PARTIAL, and PASS is not assigned to columns that cannot be checked. The package is local evidence only and does not confirm handover or acceptance.\n',encoding='utf8')
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 (out/'SHA256SUMS.txt').write_text(''.join(f'{sha(p)}  {p.name}\n' for p in sorted(out.iterdir()) if p.is_file() and p.name!='SHA256SUMS.txt'),encoding='utf8')
 print(json.dumps(report['status_counts'],indent=2))
