@@ -1,4 +1,4 @@
-"""QA13 ("một checkpoint, một preprocessing") on stored run archives, file level. For every run archive (release r3 re-run: 204 runs; R4: 252 runs) only the first
+"""QA13 ("one checkpoint, one preprocessing") on stored run archives, file level. For every run archive (release r3 re-run: 204 runs; R4: 252 runs) only the first
 members of run.tar.gz are streamed (model.pt, train_history.parquet, feature_layout.json); nothing is stored. Per run:
  - sha256 of model.pt (the single checkpoint file of the run);
  - the checkpoint's embedded layout equals feature_layout.json (the preprocessing/layout the run used), and its best_epoch equals the epoch selected from train_history.parquet

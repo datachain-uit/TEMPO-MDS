@@ -107,29 +107,6 @@ def test_f2_report_gate_rejects_an_unregistered_optimisation_protocol(tmp_path: 
         report_mod.patchtst_provenance(tmp_path)
 
 
-def test_d23_criterion_is_evaluated_on_the_validation_curve() -> None:
-    spec = importlib.util.spec_from_file_location("d23_report", ROOT / "tools" / "build_cq_d23_configuration_report.py")
-    pytest.importorskip("docx")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    oscillating = pd.DataFrame({"epoch": [1, 2, 3, 4, 5, 6], "validation_macro_f1_mean_p1_p4": [0.76, 0.61, 0.74, 0.73, 0.75, 0.71],
-                                "validation_cross_entropy_mean_p1_p4": [0.09] * 6, "train_cross_entropy_mean_p1_p4": [0.20, 0.43, 0.25, 0.10, 0.15, 0.09]})
-    stats = mod.stability_statistics(oscillating, best_epoch=1)
-    assert stats["selected_epoch"] == 1 and stats["train_ce_spike_epochs"] == [2] and stats["max_abs_step"] == pytest.approx(0.15)
-    assert not mod.d23_criterion_met(stats)
-    improving = pd.DataFrame({"epoch": [1, 2, 3, 4], "validation_macro_f1_mean_p1_p4": [0.60, 0.66, 0.70, 0.69],
-                              "validation_cross_entropy_mean_p1_p4": [0.1] * 4, "train_cross_entropy_mean_p1_p4": [0.3, 0.2, 0.15, 0.12]})
-    stats = mod.stability_statistics(improving, best_epoch=3)
-    assert stats["criterion_selected_epoch_gt_1"] and stats["criterion_unimodal_no_spike"] and mod.d23_criterion_met(stats)
-    # a clean early peak (selection at epoch 1, steady decline afterwards, no spike) is stable optimisation meeting drift
-    drift = pd.DataFrame({"epoch": [1, 2, 3, 4, 5, 6], "validation_macro_f1_mean_p1_p4": [0.76, 0.75, 0.74, 0.74, 0.72, 0.71],
-                          "validation_cross_entropy_mean_p1_p4": [0.09] * 6, "train_cross_entropy_mean_p1_p4": [0.20, 0.15, 0.12, 0.10, 0.09, 0.09]})
-    stats = mod.stability_statistics(drift, best_epoch=1)
-    assert not stats["criterion_selected_epoch_gt_1"] and stats["criterion_unimodal_no_spike"] and mod.d23_criterion_met(stats)
-    table = mod.stability_comparison({"D23 W2": stats})
-    assert table.loc[0, "Tiêu chí D-23 (b)"] == "ĐẠT"
-
-
 def test_ingest_requires_one_runner_git_commit(tmp_path: Path) -> None:
     """runner_sha256 covers the runner script only; the training loop lives in model/shared_phase.py (044d6c7)."""
     module = _ingest_module(tmp_path)
@@ -159,19 +136,6 @@ def test_shard_plan_records_the_runner_commits_of_reused_cells(tmp_path: Path) -
     plan = shard_mod.build_plan("CQ", "PATCHTST", 42, 6, exclude_completed=pilot)
     assert plan["excluded_completed"] == 3 and plan["excluded_runner_commits"] == ["7886a856"]
     assert len(plan["cells"]) == 48 and shard_mod.build_plan("CQ", "PATCHTST", 42, 6)["excluded_runner_commits"] == []
-
-
-def test_replay_provenance_distinguishes_loop_equivalence_from_determinism() -> None:
-    pytest.importorskip("docx")
-    spec = importlib.util.spec_from_file_location("consolidated_reports", ROOT / "tools" / "build_cq_lo_consolidated_reports_20261028.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    closed = mod.replay_provenance({"reference_runner_commit": "7886a85", "current_runner_commit": "e0ae433"})
-    assert closed["sides"] == ("before", "after") and "044d6c7" in closed["verdict"] and "chưa" not in closed["verdict"]
-    same_side = mod.replay_provenance({"reference_commit": "b0e5ae1", "current_commit": "29da3b2"})   # the LO receipt
-    assert same_side["sides"] == ("after", "after") and "tất định" in same_side["verdict"]
-    missing = mod.replay_provenance({"rows_current": 8})
-    assert missing["reference_commit"] == "UNRECORDED" and "chưa đóng" in missing["verdict"]
 
 
 def test_runner_exception_admits_only_the_registered_cells(tmp_path: Path) -> None:

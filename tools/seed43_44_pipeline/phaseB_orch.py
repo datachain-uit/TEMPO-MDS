@@ -266,7 +266,7 @@ def update_doc():
     p = Path(f'{REPO}/docs/13112026/PHAN_HOI_YEU_CAU_13-11_2026-11-13.md')
     s = p.read_bytes().decode('utf-8')
     if 'seed44_raw_outputs_20261113' in s:
-        s = s.replace('`…/L1_runs/S2_augmentation/seed44_raw_outputs_20261113/`', '`…/L1_runs/S2_augmentation/seed44_17429_20261114/` (mỗi task)')
+        s = s.replace('`…/L1_runs/S2_augmentation/seed44_raw_outputs_20261113/`', '`…/L1_runs/S2_augmentation/seed44_17429_20261114/` (per task)')
         p.write_bytes(s.encode('utf-8'))
         log('reply document path updated (md); docx to be rebuilt')
 

@@ -8,9 +8,9 @@ Nothing is uploaded, tagged or published by this file. It records the layout of 
 | DOI (version DOI, reserved on a draft record; resolves after publication) | `10.5281/zenodo.25481356` | `10.5281/zenodo.25480978` |
 | Files | one: the zip file of the source code of the tag | eight (see below) |
 | Licence | Apache-2.0 | `GPL-3.0-only` for the tables |
-| Version | `1.0.0-rc.1` | `1.0` |
+| Version | `1.0.0-rc.2` | `1.0` |
 | Creator, copyright | Thu Nguyen (ORCID in `CITATION.cff`); `Copyright 2026 Thu Nguyen` | same |
-| Tag | `v1.0.0-rc.1` for the submitted version, `v1.0.0` when the article is accepted | none |
+| Tag | `v1.0.0-rc.2` for the submitted version, `v1.0.0` when the article is accepted | none |
 
 The two records are linked to each other.
 

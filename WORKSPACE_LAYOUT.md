@@ -19,7 +19,6 @@ augmentation_core/                 # shared CDSMOTE/SASMOTE/RadiusSMOTE implemen
 model/                             # shared RNN/LSTM/GRU/BiLSTM implementation
 modal_jobs/                        # Modal job entrypoints
 downloads/imputation/              # small locally downloaded manifests/facts only
-tools/report_maintenance/          # one-off report refresh scripts
 TEMPO-DQ-Framework/                # read-only algorithm reference
 ```
 

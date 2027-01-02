@@ -255,40 +255,40 @@ def main() -> None:
     section.right_margin = Inches(.7)
     title = doc.add_paragraph()
     title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = title.add_run("BÁO CÁO CQ HIỆN TẠI — RECURRENT GRID VÀ PATCHTST V0")
+    run = title.add_run("CURRENT CQ REPORT: RECURRENT GRID AND PATCHTST V0")
     run.bold = True
     run.font.size = Pt(18)
-    subtitle = doc.add_paragraph("CQ_V2_2 clean-grain · seed 42 · cập nhật 23/10/2026")
+    subtitle = doc.add_paragraph("CQ_V2_2 clean-grain · seed 42 · updated 23/10/2026")
     subtitle.alignment = WD_ALIGN_PARAGRAPH.CENTER
     for r in subtitle.runs:
         r.italic = True
         r.font.size = Pt(11)
 
     summary = json.loads((R4 / "summary.json").read_text(encoding="utf-8"))
-    heading(doc, "1. Phạm vi và trạng thái nghiệm thu")
-    paragraph(doc, "Phần recurrent hoàn tất bốn họ RNN, LSTM, GRU và BiLSTM trên VastAI L4, batch 2.048: V0–V16, W1–W3, P1–P4, hai split TEST/VALIDATION. PatchTST hiện là pilot riêng chỉ cho V0 trên ba window; nó xác nhận pipeline kiến trúc hoạt động nhưng chưa phải so sánh F2/full-grid.")
+    heading(doc, "1. Scope and acceptance status")
+    paragraph(doc, "The recurrent part is complete for the four families RNN, LSTM, GRU and BiLSTM on VastAI L4, batch 2,048: V0–V16, W1–W3, P1–P4, two splits TEST/VALIDATION. PatchTST is currently a separate pilot for V0 only on three windows; it confirms that the architecture pipeline works but is not yet an F2/full-grid comparison.")
     status = pd.DataFrame([
-        {"Hạng mục": "Recurrent grid", "Phạm vi": "4 họ × 17 pipeline × 3 W × 4 P × 2 split", "Kết quả": f"{summary['evaluation_cells']:,} cell"},
-        {"Hạng mục": "Tài nguyên recurrent", "Phạm vi": "NVIDIA L4 / BF16 / batch 2.048", "Kết quả": f"{summary['resource_runs']:,} manifest; NVML đầy đủ"},
+        {"Hạng mục": "Recurrent grid", "Phạm vi": "4 families × 17 pipelines × 3 W × 4 P × 2 splits", "Kết quả": f"{summary['evaluation_cells']:,} cell"},
+        {"Hạng mục": "Recurrent resources", "Phạm vi": "NVIDIA L4 / BF16 / batch 2.048", "Kết quả": f"{summary['resource_runs']:,} manifests; NVML complete"},
         {"Hạng mục": "Per-class / bootstrap", "Phạm vi": "support, recall, F1; CI B=2.000", "Kết quả": f"{summary['per_class_facts']:,} / {summary['bootstrap_per_class_facts']:,} fact"},
-        {"Hạng mục": "PatchTST", "Phạm vi": "V0 × W1–W3 × seed 42", "Kết quả": "3 run; post-hoc audit hoàn tất"},
+        {"Hạng mục": "PatchTST", "Phạm vi": "V0 × W1–W3 × seed 42", "Kết quả": "3 runs; post-hoc audit complete"},
     ])
-    table(doc, status, [("Hạng mục", "Hạng mục"), ("Phạm vi", "Phạm vi"), ("Kết quả", "Kết quả")], 9)
+    table(doc, status, [("Hạng mục", "Item"), ("Phạm vi", "Scope"), ("Kết quả", "Result")], 9)
 
     lineage = pd.read_parquet(single_parquet(LINEAGE_ROOT))
     receipt = posthoc_pilot_receipt(lineage)
-    heading(doc, "1b. Clean-grain, prefix và identity release")
-    paragraph(doc, "Lineage dưới đây là bằng chứng materialization clean-grain. Mọi nguồn có exact_duplicates_collapsed = 0. Receipt identity của PatchTST là hậu kiểm: ba manifest gốc của pilot chưa ghi các trường release, nên receipt không được diễn giải là thay đổi manifest bất biến.")
+    heading(doc, "1b. Clean-grain, prefix and release identity")
+    paragraph(doc, "The lineage below is the evidence of the clean-grain materialization. Every source has exact_duplicates_collapsed = 0. The identity receipt of PatchTST is a post-hoc check: the three original manifests of the pilot did not record the release fields, so the receipt must not be read as a change to an immutable manifest.")
     table(doc, lineage.sort_values("source_name"), [
-        ("source_name", "Nguồn"), ("rows_before", "Rows trước"),
-        ("rows_after_exact_deduplication", "Rows sau"), ("exact_duplicates_collapsed", "Trùng loại"),
+        ("source_name", "Source"), ("rows_before", "Rows before"),
+        ("rows_after_exact_deduplication", "Rows sau"), ("exact_duplicates_collapsed", "Duplicates removed"),
         ("source_schema_sha256", "Schema hash"),
     ], 7.5)
     prefix_summary = json.loads((PREFIX_AUDIT / "summary.json").read_text(encoding="utf-8"))
     full_scan = json.loads(FULL_SCAN.read_text(encoding="utf-8"))
     mask = pd.DataFrame(full_scan["mask"])
     table(doc, mask, [("phase", "Phase"), ("rows", "Rows"), ("future_cells", "Future cells"),
-                      ("non_null_future_cells", "Future non-null"), ("pass", "Đạt")], 8)
+                      ("non_null_future_cells", "Future non-null"), ("pass", "Passed")], 8)
     prefix_evidence = pd.DataFrame([{
         "layout_count": prefix_summary["layout_count"],
         "layout_signature_count": prefix_summary["layout_signature_count"],
@@ -297,50 +297,50 @@ def main() -> None:
         "test_static_prefix_parity_ok": prefix_summary["test_static_prefix_parity_ok"],
     }])
     table(doc, prefix_evidence, [("layout_count", "Layout"), ("layout_signature_count", "Layout hash"),
-                                 ("static_column_count", "Cột static"), ("prefix_future_mask_all_samples_ok", "Future mask"),
+                                 ("static_column_count", "Static columns"), ("prefix_future_mask_all_samples_ok", "Future mask"),
                                  ("test_static_prefix_parity_ok", "Static parity")], 8)
-    heading(doc, "1c. Receipt identity hậu kiểm của PatchTST V0", 12)
-    paragraph(doc, "Receipt được ghi tại cq_patchtst_v0_seed42_20261023/posthoc_provenance_receipt.json. Trạng thái POSTHOC có nghĩa contract CQ_V2_2 và lineage được đối chiếu từ release registry và materialization; các trường thiếu trong manifest gốc vẫn được giữ nguyên là thiếu.")
-    table(doc, receipt, [("evidence_status", "Trạng thái"), ("release_id", "Release"),
+    heading(doc, "1c. Post-hoc identity receipt of PatchTST V0", 12)
+    paragraph(doc, "The receipt is written at cq_patchtst_v0_seed42_20261023/posthoc_provenance_receipt.json. The status POSTHOC means that the CQ_V2_2 contract and the lineage were matched against the release registry and the materialization; the fields missing in the original manifest are kept as missing.")
+    table(doc, receipt, [("evidence_status", "Status"), ("release_id", "Release"),
                          ("split_version", "Split"), ("phase_version", "Phase"),
                          ("split_registry_id", "Registry"), ("label_rule_version", "Label rule"),
                          ("static_layout_policy", "Static policy"), ("reference_layout_sha256", "Reference hash"),
-                         ("feature_layout_sha256", "Layout hash hậu kiểm"),
-                         ("missing_original_fields", "Thiếu trong manifest gốc")], 7)
+                         ("feature_layout_sha256", "Post-hoc layout hash"),
+                         ("missing_original_fields", "Missing in the original manifest")], 7)
 
-    heading(doc, "2. Quy tắc đọc metric")
-    paragraph(doc, "AccTEMPO-M3 v1 vẫn là composite PRIMARY đã tiền đăng ký trong meta-dataset. Khi trình bày xu hướng P1→P4 hoặc xếp hạng trong bài, phải đọc cùng S_perf, Macro-F1 và balanced accuracy; đồng thời báo cáo AccTEMPO-M4 (S_san+ v2 dựa trên s_cal) là sensitivity composite. Lý do: s_ent thường giảm khi dự đoán ở phase muộn chắc chắn hơn, nên M3 có thể giảm dù hiệu năng phân loại tăng. Accuracy không dùng độc lập vì nhãn mất cân bằng.")
+    heading(doc, "2. Rule for reading the metrics")
+    paragraph(doc, "AccTEMPO-M3 v1 remains the PRIMARY composite pre-registered in the meta-dataset. When the trend P1→P4 or a ranking is presented in the article, it must be read together with S_perf, Macro-F1 and balanced accuracy; AccTEMPO-M4 (S_san+ v2 based on s_cal) is also reported as the sensitivity composite. Reason: s_ent usually decreases when the predictions of a late phase are more confident, so M3 can decrease even if the classification performance increases. Accuracy is not used alone because the labels are imbalanced.")
 
     cells = pd.read_parquet(R4 / "cq_family_pipeline_window_phase_metrics.parquet")
     recurrent_mean = (cells.groupby(["model_name", "eval_split"], as_index=False)
                       [["acctempo_m3", "acctempo_m4", "f1_macro", "balanced_accuracy", "s_perf", "s_san_plus", "s_cal"]].mean()
                       .sort_values(["eval_split", "model_name"]))
-    heading(doc, "3. Recurrent: trung bình mô tả theo họ")
-    paragraph(doc, "Bảng này chỉ mô tả trung bình qua pipeline/window/phase; không thay thế bảng hạt đầy đủ trong package evidence."
+    heading(doc, "3. Recurrent: descriptive means by family")
+    paragraph(doc, "This table only describes the mean over pipeline/window/phase; it does not replace the full grain table in the evidence package."
     )
-    table(doc, recurrent_mean, [("eval_split", "Split"), ("model_name", "Họ"), ("acctempo_m3", "AccTEMPO M3"), ("acctempo_m4", "AccTEMPO M4"), ("f1_macro", "Macro-F1"), ("balanced_accuracy", "Bal. acc."), ("s_perf", "S_perf"), ("s_san_plus", "S_san+ v1"), ("s_cal", "s_cal")])
+    table(doc, recurrent_mean, [("eval_split", "Split"), ("model_name", "Family"), ("acctempo_m3", "AccTEMPO M3"), ("acctempo_m4", "AccTEMPO M4"), ("f1_macro", "Macro-F1"), ("balanced_accuracy", "Bal. acc."), ("s_perf", "S_perf"), ("s_san_plus", "S_san+ v1"), ("s_cal", "s_cal")])
 
     rnn_phase = (cells[(cells.model_name == "RNN") & (cells.eval_split == "TEST")]
                  .groupby(["window_id", "phase_id"], as_index=False)[["acctempo_m3", "acctempo_m4", "f1_macro", "balanced_accuracy", "s_ent"]].mean())
     heading(doc, "4. Recurrent: RNN TEST theo window × phase")
     table(doc, rnn_phase, [("window_id", "W"), ("phase_id", "P"), ("acctempo_m3", "M3"), ("acctempo_m4", "M4"), ("f1_macro", "Macro-F1"), ("balanced_accuracy", "Bal. acc."), ("s_ent", "s_ent")])
 
-    heading(doc, "4b. Recurrent: đủ 17 pipeline theo họ và split")
-    paragraph(doc, "Bảng này giữ từng pipeline V0–V16 và từng họ; mỗi ô là trung bình 12 tổ hợp window × phase trong cùng split. File cq_family_pipeline_window_phase_metrics.parquet/CSV trong bundle R4 là phụ lục hạt đầy đủ 1.632 dòng, không bị thay thế bởi bảng tóm tắt này.")
+    heading(doc, "4b. Recurrent: all 17 pipelines by family and split")
+    paragraph(doc, "This table keeps each pipeline V0–V16 and each family; each cell is the mean of the 12 window × phase combinations in the same split. The file cq_family_pipeline_window_phase_metrics.parquet/CSV in the R4 bundle is the full-grain appendix of 1,632 rows and is not replaced by this summary table.")
     grid_summary = (cells.groupby(["model_name", "pipeline_id", "eval_split"], as_index=False)
                     [["acctempo_m3", "acctempo_m4", "f1_macro", "balanced_accuracy", "s_perf",
                       "s_san_plus", "s_san_plus_v2", "s_eff", "s_leak"]].mean()
                     .sort_values(["eval_split", "model_name", "pipeline_id"]))
-    table(doc, grid_summary, [("eval_split", "Split"), ("model_name", "Họ"), ("pipeline_id", "Pipeline"),
+    table(doc, grid_summary, [("eval_split", "Split"), ("model_name", "Family"), ("pipeline_id", "Pipeline"),
                               ("acctempo_m3", "M3"), ("acctempo_m4", "M4"), ("f1_macro", "Macro-F1"),
                               ("balanced_accuracy", "Bal. acc."), ("s_perf", "S_perf"),
                               ("s_san_plus", "S_san+ v1"), ("s_san_plus_v2", "S_san+ v2"),
                               ("s_eff", "s_eff"), ("s_leak", "s_leak")], 6.8)
     resource = pd.read_parquet(R4 / "cq_train_time_energy_family_pipeline.parquet")
-    heading(doc, "4c. Recurrent: thời gian train và năng lượng GPU theo họ × pipeline")
-    paragraph(doc, "Thời gian dùng train_seconds. Năng lượng chỉ là ước lượng NVML GPU-only theo sampling, không suy ra CO2. Mọi cell trong bảng có telemetry NVML hợp lệ.")
+    heading(doc, "4c. Recurrent: training time and GPU energy by family × pipeline")
+    paragraph(doc, "The time uses train_seconds. The energy is only a GPU-only NVML estimate by sampling, and no CO2 is derived from it. Every cell of the table has valid NVML telemetry.")
     table(doc, resource.sort_values(["model_name", "pipeline_id"]), [
-        ("model_name", "Họ"), ("pipeline_id", "Pipeline"), ("runs", "Run"),
+        ("model_name", "Family"), ("pipeline_id", "Pipeline"), ("runs", "Run"),
         ("train_seconds_mean", "Train s mean"), ("train_seconds_sum", "Train s sum"),
         ("energy_gpu_estimated_kwh_mean", "GPU kWh mean"),
         ("energy_gpu_estimated_kwh_sum", "GPU kWh sum"),
@@ -353,8 +353,8 @@ def main() -> None:
                        rho_abs_max=("spearman_abs", "max"), nmi_max=("nmi", "max"),
                        status=("review_status", "first")))
     heading(doc, "5. QA23 — feature/label-proxy")
-    paragraph(doc, "Tám behavioural base được giữ với điều kiện chỉ dùng prefix đã quan sát trước cutoff. Chúng có thể tương quan với final label; correlation được công khai thay vì bị coi là label-derived. Trường tạo nhãn final-distance không thuộc predictor contract.")
-    table(doc, qa_summary, [("phase_id", "Phase"), ("reviewed_bases", "Base"), ("reviewed_columns", "Cột"), ("rho_abs_max", "|ρ| max"), ("nmi_max", "NMI max"), ("status", "Trạng thái")])
+    paragraph(doc, "The eight behavioural bases are kept on the condition that only the prefix observed before the cutoff is used. They can be correlated with the final label; the correlation is disclosed instead of being treated as label-derived. The field that creates the final-distance label is not part of the predictor contract.")
+    table(doc, qa_summary, [("phase_id", "Phase"), ("reviewed_bases", "Base"), ("reviewed_columns", "Columns"), ("rho_abs_max", "|ρ| max"), ("nmi_max", "NMI max"), ("status", "Status")])
 
     metrics = pd.concat([pd.read_parquet(PATCH / w / "metrics_overall.parquet") for w in WINDOWS], ignore_index=True)
     audit_root = PATCH / "audits_v0_seed42/CQ/PATCHTST/seed=42"
@@ -362,8 +362,8 @@ def main() -> None:
     patch = metrics.merge(sanity[["window_id", "pipeline_id", "seed", "eval_split", "phase_id", "acctempo_m3", "s_perf", "s_san_plus", "s_cal", "s_san_plus_v2", "s_ent", "s_leak"]], on=["window_id", "pipeline_id", "seed", "eval_split", "phase_id"], validate="one_to_one")
     patch["acctempo_m4"] = patch.s_perf.clip(lower=1e-3).pow(.6) * patch.s_san_plus_v2.clip(lower=1e-3).pow(.4)
     provenance = patchtst_provenance(PATCH)
-    heading(doc, "6. PatchTST V0 — kết quả pilot")
-    paragraph(doc, "PatchTST V0 có contract runtime đạt gate: seed 42, NVIDIA L4, BF16, batch 2.048 và accumulation 4. Release CQ_V2_2 được đối chiếu hậu kiểm ở mục 1c vì manifest gốc của pilot chưa ghi identity release. Bảng dưới là TEST; VALIDATION được audit và giữ trong artifact nhưng không dùng TEST để chọn checkpoint.")
+    heading(doc, "6. PatchTST V0: pilot results")
+    paragraph(doc, "The runtime contract of PatchTST V0 passes the gate: seed 42, NVIDIA L4, BF16, batch 2,048 and accumulation 4. The release CQ_V2_2 was matched post hoc in section 1c because the original manifest of the pilot did not record the release identity. The table below is TEST; VALIDATION was audited and is kept in the artifact, but TEST is not used to select the checkpoint.")
     patch_test = patch[patch.eval_split == "TEST"].sort_values(["window_id", "phase_id"])
     table(doc, patch_test, [("window_id", "W"), ("phase_id", "P"), ("n_rows", "n TEST"), ("acctempo_m3", "M3"), ("acctempo_m4", "M4"), ("f1_macro", "Macro-F1"), ("balanced_accuracy", "Bal. acc."), ("s_perf", "S_perf"), ("s_san_plus", "S_san+"), ("s_ent", "s_ent"), ("s_leak", "s_leak")], 8)
     patch_val = patch[patch.eval_split == "VALIDATION"].sort_values(["window_id", "phase_id"])
@@ -376,16 +376,16 @@ def main() -> None:
     per_class = pd.read_parquet(audit_root / "metrics_per_class.parquet")
     bootstrap = pd.read_parquet(audit_root / "bootstrap_metrics_per_class.parquet")
     canonical_leak = pd.read_parquet(audit_root / "canonical_s_leak.parquet")
-    heading(doc, "8. PatchTST V0 — audit và giới hạn")
-    paragraph(doc, f"Post-hoc audit có {manifest['runs']} run, canonical S_leak={manifest['rows']['canonical_s_leak']} row, sanity={manifest['rows']['sanity_components']} row, STRICT/OVERLAP={manifest['rows']['evaluation_slices']} row, per-class={manifest['rows']['metrics_per_class']} row và bootstrap={manifest['rows']['bootstrap_metrics_per_class']} row (B={manifest['bootstrap_repetitions']:,}). Đây là audit partial được cho phép chỉ cho V0; full-grid PatchTST cần hoàn tất V1–V16 trước khi đưa vào bảng so sánh family/pipeline chính.")
-    table(doc, checkpoints, [("window_id", "W"), ("best_epoch", "Epoch chọn"), ("best_score", "Score VAL"), ("checkpoint_count_evaluated", "Checkpoint"), ("selection_margin", "Margin"), ("n_checkpoints_within_margin", "Trong margin")])
-    heading(doc, "8a. PatchTST V0 — sanity, leakage và lát đánh giá", 12)
+    heading(doc, "8. PatchTST V0: audit and limits")
+    paragraph(doc, f"The post-hoc audit has {manifest['runs']} run, canonical S_leak={manifest['rows']['canonical_s_leak']} row, sanity={manifest['rows']['sanity_components']} row, STRICT/OVERLAP={manifest['rows']['evaluation_slices']} row, per-class={manifest['rows']['metrics_per_class']} rows and bootstrap={manifest['rows']['bootstrap_metrics_per_class']} row (B={manifest['bootstrap_repetitions']:,}). This is a partial audit, allowed only for V0; the full-grid PatchTST needs V1–V16 to be completed before it enters the main family/pipeline comparison table.")
+    table(doc, checkpoints, [("window_id", "W"), ("best_epoch", "Selected epoch"), ("best_score", "Score VAL"), ("checkpoint_count_evaluated", "Checkpoint"), ("selection_margin", "Margin"), ("n_checkpoints_within_margin", "Trong margin")])
+    heading(doc, "8a. PatchTST V0: sanity, leakage and evaluation slices", 12)
     sanity_detail = sanity.sort_values(["eval_split", "window_id", "phase_id"])
     table(doc, sanity_detail, [("eval_split", "Split"), ("window_id", "W"), ("phase_id", "P"),
                                ("s_nan", "s_nan"), ("s_maj_jsd", "s_maj_jsd"), ("s_ent", "s_ent"),
                                ("s_drift", "s_drift"), ("s_eff", "s_eff"), ("s_leak", "s_leak"),
                                ("s_cal", "s_cal"), ("s_san_plus", "S_san+ v1"), ("s_san_plus_v2", "S_san+ v2")], 7.3)
-    paragraph(doc, "Canonical S_leak được liệt kê kèm scope và số mẫu probe. Đây là đo trên parent real-data contract; augmented train không tái fit leakage probe riêng.")
+    paragraph(doc, "The canonical S_leak is listed with its scope and the number of probe samples. This is measured on the parent real-data contract; the augmented train does not refit a separate leakage probe.")
     table(doc, canonical_leak.sort_values(["eval_split", "window_id", "phase_id"]), [
         ("eval_split", "Split"), ("window_id", "W"), ("phase_id", "P"), ("parent_pipeline", "Parent"),
         ("probe_fit_rows", "n_fit"), ("s_leak_probe_n_eval", "n_eval"),
@@ -394,9 +394,9 @@ def main() -> None:
     strict_overlap = evaluation_slices[evaluation_slices["slice"].isin(["STRICT", "OVERLAP"])].copy()
     strict_overlap = strict_overlap.sort_values(["eval_split", "window_id", "phase_id", "slice"])
     table(doc, strict_overlap, [("eval_split", "Split"), ("window_id", "W"), ("phase_id", "P"),
-                                ("slice", "Lát"), ("n_eval_samples", "n"), ("macro_f1", "Macro-F1"),
+                                ("slice", "Slice"), ("n_eval_samples", "n"), ("macro_f1", "Macro-F1"),
                                 ("balanced_acc", "Bal. acc."), ("s_perf", "S_perf"), ("acctempo_m3", "M3")], 7.3)
-    heading(doc, "8aa. PatchTST V0 — per-class và bootstrap CI", 12)
+    heading(doc, "8aa. PatchTST V0: per-class and bootstrap CI", 12)
     per_class_view = per_class.sort_values(["eval_split", "window_id", "phase_id", "class_index"])
     table(doc, per_class_view, [("eval_split", "Split"), ("window_id", "W"), ("phase_id", "P"),
                                 ("class_code", "Class"), ("n_support", "Support"),
@@ -409,14 +409,14 @@ def main() -> None:
                               ("class_code", "Class"), ("n_support", "Support"),
                               ("bootstrap_repetitions", "B"), ("estimate", "F1"),
                               ("ci_lower", "CI low"), ("ci_upper", "CI high")], 7.1)
-    heading(doc, "8b. PatchTST V0 — provenance của ba run", 12)
-    paragraph(doc, "Đọc trực tiếp từ run_manifest.json. Builder dừng nếu revision, batch 2048 = 4 x 512, static_ablation hoặc run_purpose lệch giao thức F2; builder cũng dừng nếu ba run khác nhau về layout policy, reference layout, runner commit hoặc seed.")
+    heading(doc, "8b. PatchTST V0: provenance of the three runs", 12)
+    paragraph(doc, "Read directly from run_manifest.json. The builder stops if the revision, the batch 2048 = 4 x 512, static_ablation or run_purpose deviates from the F2 protocol; the builder also stops if the three runs differ in layout policy, reference layout, runner commit or seed.")
     table(doc, provenance, [("window_id", "W"), ("model_revision", "Revision"), ("static_layout_policy", "Layout policy"), ("feature_layout_sha256", "Layout hash"), ("runner_git_commit", "Runner commit"), ("batch", "Batch"), ("best_epoch", "Epoch chon"), ("elapsed_seconds", "Elapsed (s)"), ("energy_measurement_type", "Energy"), ("energy_gpu_estimated_kwh", "kWh"), ("nvml_gpu_name", "GPU")], 6.7)
     history = patchtst_history(PATCH)
-    heading(doc, "8c. PatchTST V0 — lịch sử chọn checkpoint trên VALIDATION", 12)
-    paragraph(doc, "Mỗi dòng là một epoch; tiêu chí chọn là mean Macro-F1 P1–P4 trên VALIDATION. Dòng YES là epoch được chọn. W3 dừng sau epoch 6 với epoch 1 được chọn, nên cần đọc đường cong này trước khi mở full grid.")
+    heading(doc, "8c. PatchTST V0: history of the checkpoint selection on VALIDATION", 12)
+    paragraph(doc, "Each row is one epoch; the selection criterion is the mean Macro-F1 P1–P4 on VALIDATION. The row YES is the selected epoch. W3 stops after epoch 6 with epoch 1 selected, so this curve needs to be read before the full grid is opened.")
     table(doc, history, [("window_id", "W"), ("epoch", "Epoch"), ("selected", "Chon"), ("validation_macro_f1_mean_p1_p4", "VAL Macro-F1 (mean P1–P4)"), ("validation_cross_entropy_mean_p1_p4", "VAL CE"), ("train_cross_entropy_mean_p1_p4", "Train CE"), ("epoch_seconds", "Epoch (s)")], 8)
-    heading(doc, "8d. PatchTST V0 so với recurrent V0 cùng window × phase", 12)
+    heading(doc, "8d. PatchTST V0 compared with recurrent V0 in the same window × phase", 12)
     recurrent_v0 = cells[(cells["pipeline_id"] == "V0") & (cells["eval_split"] == "TEST")]
     recurrent_v0 = (recurrent_v0.groupby(["window_id", "phase_id"], as_index=False)
                     .agg(recurrent_m3_mean=("acctempo_m3", "mean"),
@@ -439,7 +439,7 @@ def main() -> None:
     cohort = pd.read_parquet(COHORT_AUDIT / "seen_unseen_strict_overlap_metrics.parquet")
     cohort_summary = json.loads((COHORT_AUDIT / "summary.json").read_text(encoding="utf-8"))
     heading(doc, "8e. Cohort SEEN/UNSEEN × STRICT/OVERLAP", 12)
-    paragraph(doc, "Audit read-only ghép prediction với evaluation bằng hash salt nội bộ; salt không được xuất. SEEN_COURSE nghĩa là course_id đã có trong real parent TRAIN của cùng window, không có nghĩa offering đã thấy. STRICT dùng cờ temporal theo đúng phase. Kiểm tra prediction đạt: duplicate hash = 0 và invalid STRICT = 0 trên 24 file.")
+    paragraph(doc, "The read-only audit joins the predictions with the evaluation by an internal salted hash; the salt is not exported. SEEN_COURSE means that the course_id is present in the real parent TRAIN of the same window; it does not mean that the offering was seen. STRICT uses the temporal flag of the exact phase. The prediction check passes: duplicate hash = 0 and invalid STRICT = 0 over 24 files.")
     cohort_overview = pd.DataFrame([{
         "prediction_files": cohort_summary["prediction_files"], "cells": cohort_summary["cells"],
         "duplicate_hashes": cohort_summary["duplicate_hashes"], "invalid_strict": cohort_summary["invalid_strict"],
@@ -452,7 +452,7 @@ def main() -> None:
         ("n_eval", "n"), ("macro_f1", "Macro-F1"), ("balanced_accuracy", "Bal. acc."),
         ("support_c0", "Support c0"), ("support_c1", "Support c1"), ("support_c2", "Support c2"),
     ], 6.9)
-    paragraph(doc, "Kết luận: recurrent grid CQ seed 42 đạt evidence đầy đủ. PatchTST V0 chạy đúng contract và audit đạt, nên có thể mở tiếp PatchTST cho các pipeline còn lại; hiện chưa được dùng để chọn model thắng hoặc kết luận ổn định đa seed.")
+    paragraph(doc, "Conclusion: the CQ seed 42 recurrent grid has complete evidence. PatchTST V0 ran under the contract and passed the audit, so PatchTST can be opened for the remaining pipelines; it is not yet used to select a winning model or to conclude on multi-seed stability.")
 
     TARGET.parent.mkdir(parents=True, exist_ok=True)
     doc.save(TARGET)

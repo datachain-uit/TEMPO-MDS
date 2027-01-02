@@ -4,7 +4,7 @@ Each run trains one model on data prepared by one of seventeen data-intervention
 
 The meta-dataset has two parts, one for early course-quality prediction (CQ) and one for early learning-outcome prediction (LO). Each part is provided as one archive, and both archives belong to the data record.
 
-This repository holds the code that produces the meta-dataset and the meta-level analysis. Version `1.0.0-rc.1`; data release `CQ_LO_full_F1F2F3_seeds42_43_44_5subgroups_v1_0`.
+This repository holds the code that produces the meta-dataset and the meta-level analysis. Version `1.0.0-rc.2`; data release `CQ_LO_full_F1F2F3_seeds42_43_44_5subgroups_v1_0`.
 
 ## 1. Contents of the repository
 
@@ -25,7 +25,7 @@ This repository holds the code that produces the meta-dataset and the meta-level
 
 **Note on `f3_mantis/`.** The ten files of this folder are kept as they are and are not edited for wording. The docstrings, a comment and two error messages therefore keep references to the internal records of the project: decision and check numbers, the name of an earlier registry revision, and the two sides that wrote and integrated the package. The docstrings of `__init__.py` and `cli.py` also point to a README and a guide that came with the hand-off of the package. These two documents are not part of this repository. The field `scope` of `MANTIS_V2_SPEC` (`f3_mantis/spec.py`) records the plan at the time the specification was frozen. The values of the specification are not edited, because its digest is recorded with every run of the tier. In the analysis of this work, the runs of tier F3 are part of the meta-dataset, and the recommendation groups of the tier are among the groups on which the strategies of the meta-level analysis are compared.
 
-**Note on `metamodel/`.** The 23 files of this folder are kept as they are and are not edited for wording: the runs of the meta-level analysis were made with exactly these files (`handoff_metamodel_tree_sha256.txt`). The comments and docstrings therefore keep references to the internal records of the project (decision and check numbers, dates of decisions, earlier registry revisions, a patch file that is not part of this repository). `README_metamodel.md` is the development record of the package: it is written in Vietnamese and keeps the version history of the package. The description of the analysis in English is `meta_analysis/README.md`. In the code of this repository, the word "pre-registered" refers to what was fixed in the registries of the project or in the analysis plan before the corresponding runs. The analysis plan was not registered in a public registry.
+**Note on `metamodel/`.** Apart from `README_metamodel.md`, the 22 files of this folder are kept as they are and are not edited for wording: the runs of the meta-level analysis were made with exactly these files. The comments and docstrings therefore keep references to the internal records of the project (decision and check numbers, dates of decisions, earlier registry revisions, a patch file that is not part of this repository). `README_metamodel.md` describes the package, and no run reads it. `handoff_metamodel_tree_sha256.txt` lists the sha256 of the 23 files. `meta_analysis/README.md` states how the runs of the meta-level analysis are reproduced. In the code of this repository, the word "pre-registered" refers to what was fixed in the registries of the project or in the analysis plan before the corresponding runs. The analysis plan was not registered in a public registry.
 
 ## 2. Reproducing the meta-dataset
 

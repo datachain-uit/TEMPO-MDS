@@ -24,6 +24,6 @@ sources={'code':{'path':str(code.relative_to(root)),'sha256':sha(code)},'sanity_
 for phase in ('P1','P2','P3','P4'):
     p=pred/f'test_{phase}.parquet';sources['predictions'].append({'phase':phase,'sha256':sha(p),'rows':int(len(pd.read_parquet(p,columns=['y_true'])))})
 (out/'provenance.json').write_text(json.dumps(sources,indent=2),encoding='utf8')
-(out/'README.md').write_text('# Kiểm nhiệt độ B9 – CQ Mantis W2 V0 seed 42\n\nKiểm trên TEST/ALL, bốn phase và sáu nhiệt độ 0,5; 0,75; 1; 1,5; 2; 3. Không huấn luyện lại. T=1 đối chiếu release ứng viên bổ sung độ đo, không phải release r2. Bốn phase đều khớp sáu độ đo trong ngưỡng 1e-9; Macro-F1 không đổi theo nhiệt độ. Phạm vi này chỉ là một run, không thay thế toàn bộ kiểm R3/B9. Không đưa prediction cấp mẫu vào gói.\n',encoding='utf8')
+(out/'README.md').write_text('# B9 temperature check – CQ Mantis W2 V0 seed 42\n\nChecked on TEST/ALL, four phases and six temperatures 0.5; 0.75; 1; 1.5; 2; 3. No retraining. T=1 is compared with the candidate release that adds the metrics; it is not the r2 release. All four phases match the six metrics within the 1e-9 tolerance; Macro-F1 does not change with temperature. This scope is a single run and does not replace the full R3/B9 checks. No sample-level predictions are included in the package.\n',encoding='utf8')
 (out/'SHA256SUMS.txt').write_text(''.join(f'{sha(p)}  {p.name}\n' for p in sorted(out.iterdir()) if p.is_file() and p.name!='SHA256SUMS.txt'),encoding='utf8')
 print('PASS 1 run, 4 phases, 24 rows; provenance and hashes recorded')

@@ -1,7 +1,7 @@
 # Reproducing the meta-level analysis
 
 This document and the packages `metamodel/` and `tempo_fix/` hold the code of the meta-level analysis (release identifier `CQ_LO_full_F1F2F3_seeds42_43_44_5subgroups_v1_0`).
-`metamodel/` is version 0.3.2 and `tempo_fix/` is registry revision `registries_v1_0` (58 files); both are committed unchanged from the delivered packages
+`metamodel/` is version 0.3.2 and `tempo_fix/` is registry revision `registries_v1_0` (58 files); both are committed unchanged from the delivered packages, except `metamodel/README_metamodel.md`, the description of the package, which no run reads
 (`handoff_metamodel_tree_sha256.txt` lists the sha256 of the 23 files of `metamodel/`; `handoff_tempo_fix_tree_sha256.txt` lists the 58 files of `tempo_fix/`; `.gitattributes` keeps the bytes as delivered, so check the blob, not a checkout that may convert line endings; at the repository root, `sha256sum -c <list>` compares the tree with each list).
 
 ## Environment

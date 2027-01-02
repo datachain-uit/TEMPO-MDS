@@ -3,9 +3,9 @@
 This release keeps the CQ v3 artifact as the feature/metric source, but changes
 the final classification rule to the requested three operational bands:
 
-* ``G < 0.10``         -> ``warning`` (cảnh báo)
-* ``0.10 <= G < 0.30`` -> ``average`` (trung bình)
-* ``G >= 0.30``        -> ``good`` (tốt)
+* ``G < 0.10``         -> ``warning``
+* ``0.10 <= G < 0.30`` -> ``average``
+* ``G >= 0.30``        -> ``good``
 
 The non-compensatory floor remains available as a diagnostic column.  It no
 longer changes the class to ``needs_review``.  Rows for which the assessment

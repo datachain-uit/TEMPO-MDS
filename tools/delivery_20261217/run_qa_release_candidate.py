@@ -245,8 +245,8 @@ def main():
     f = put('QA01', pd.concat([chk, bad.assign(item='BAD_CELL').head(200)], ignore_index=True, sort=False), 'detail')
     ok1 = len(bad) == 0 and N == len(plan) == man['n_rows_seed_level'] and len(agg) == man['n_rows_seed_agg']
     rec('QA01', 'PASS' if ok1 else 'FAIL', 'cells (row keys)', len(plan), len(plan) - len(bad), len(bad), f,
-        f'Lưới kế hoạch = (task, model, seed) của 36 gói unit pha B ({runs_planned} run) x W1-W3 x V0-V16 x P1-P4 x {{VALIDATION,TEST}} x 5 subgroup = {len(plan)} ô; '
-        f'so khớp từng khóa với bảng seed-level ({N} dòng, mỗi khóa đúng 1 lần), manifest và bảng seed_agg ({len(agg)} dòng). Số run lấy từ summary.json các unit, độc lập với bảng release.', 'recomputed')
+        f'Planned grid = (task, model, seed) of the 36 phase B unit packages ({runs_planned} run) x W1-W3 x V0-V16 x P1-P4 x {{VALIDATION,TEST}} x 5 subgroup = {len(plan)} cells; '
+        f'each key is matched against the seed-level table ({N} rows, each key exactly once), the manifest and the seed_agg table ({len(agg)} rows). The run count is taken from the summary.json of the units, independently of the release table.', 'recomputed')
 
     # ---------------- QA02 pairing ----------------
     KB = ['task', 'model_name', 'seed', 'window_id', 'phase_id', 'eval_split', '_sg']
@@ -281,20 +281,20 @@ def main():
     f = put('QA02', det, 'detail')
     nbr = int(bad_row.sum())
     rec('QA02', 'PASS' if nbr == 0 else 'FAIL', 'rows', N, N - nbr, nbr, f,
-        f'Mỗi dòng ghép với dòng V0 cùng khóa (task, model, seed, window, phase, split, subgroup): run_id_before = run_id_after của V0, {len(METR)} nhóm cột *_before = *_after của V0 (<=1e-12), '
-        f'{len(HP)} cột hparam/phiên bản split/nhãn/seen bằng dòng before, run_id_imp_only khớp dòng imputer-only. n_fail = số dòng vi phạm ít nhất một phép thử.', 'recomputed')
+        f'Each row is paired with the V0 row of the same key (task, model, seed, window, phase, split, subgroup): run_id_before = run_id_after of V0, {len(METR)} groups of columns *_before = *_after of V0 (<=1e-12), '
+        f'{len(HP)} columns hparam/split version/label/seen equal to the before row, run_id_imp_only matches the imputer-only row. n_fail = number of rows violating at least one test.', 'recomputed')
 
     # ---------------- QA03 / QA04 ----------------
     ok, d3 = qa03_delta_identity(df)
     f = put('QA03', d3, 'detail')
     nv = int(d3[['n_violations', 'n_v0_delta_nonzero']].sum().sum())
     rec('QA03', 'PASS' if ok else 'FAIL', 'rows x metrics (after/before/delta)', int(len(d3)) * N, int(len(d3)) * N - nv, nv, f,
-        f'Hàm qa03_delta_identity của repo, tol 1e-12, {len(d3)} metric (gồm val_*), kèm V0 delta = 0. n_fail = số vi phạm (ô metric x dòng). Ô NULL không đánh giá.', 'recomputed')
+        f'Repo function qa03_delta_identity, tol 1e-12, {len(d3)} metrics (including val_*), plus V0 delta = 0. n_fail = number of violations (metric x row cells). NULL cells are not evaluated.', 'recomputed')
     ok, d4 = qa04_decomposition(df)
     f = put('QA04', d4, 'detail')
     nv = int(d4.n_violations.sum())
     rec('QA04', 'PASS' if ok else 'FAIL', 'rows x metrics (delta = delta_imp + delta_bal)', int(len(d4)) * N, int(len(d4)) * N - nv, nv, f,
-        f'Hàm qa04_decomposition của repo, tol 1e-12, {len(d4)} metric có đủ delta_imp và delta_bal. n_fail = số vi phạm.', 'recomputed')
+        f'Repo function qa04_decomposition, tol 1e-12, {len(d4)} metrics that have both delta_imp and delta_bal. n_fail = number of violations.', 'recomputed')
 
     # ---------------- QA06 / QA07 (table-level) ----------------
     n_numpy_repr = [0]
@@ -358,17 +358,17 @@ def main():
     ncov = int(covered.sum()); nbad6 = int(fail_rows.sum()) + nbadpart + nbad_n
     st6 = 'FAIL' if nbad6 else 'PASS'
     rec('QA06', st6, 'rows (+ SEEN/UNSEEN partition cells)', ncov, ncov - int(fail_rows.sum()), nbad6, f,
-        f'Tính lại từ bảng release: Σ confusion_matrix = n_eval_samples; Σ c*_support và Σ per_class_support = n_eval_samples; tổng hàng ma trận = support; tổng cột = predicted_count; SEEN+UNSEEN = ALL trên ma trận ({npart} ô run/phase/split/trục) và trên n_eval_samples ({npart_n} ô). '
-        f'PHẠM VI MỘT PHẦN NHỎ KHÔNG KIỂM ĐƯỢC: {ncov}/{N} dòng có ít nhất một đại lượng để kiểm, {N - ncov} dòng (dòng ALL của 4 unit CQ recurrent seed 42, bảng dữ kiện cũ không có ma trận/support) chỉ kiểm được n_eval_samples qua phép chia SEEN/UNSEEN; {n_nocm} ô phân hoạch ma trận không kiểm được vì dòng ALL thiếu ma trận. Không đọc dự đoán cấp mẫu. Lưu ý định dạng: {n_numpy_repr[0]} ô confusion_matrix (dòng ALL của các unit seed 43/44 và Mantis/PatchTST seed 42) lưu dạng chuỗi repr numpy chứ không phải list Python, đã phân tích bằng regex. Ngoài ra summary.json 36 unit ghi partition_failures = 0 (xem QA15/QA05).', 'recomputed')
+        f'Recomputed from the release table: Σ confusion_matrix = n_eval_samples; Σ c*_support and Σ per_class_support = n_eval_samples; matrix row sums = support; column sums = predicted_count; SEEN+UNSEEN = ALL on the matrix ({npart} run/phase/split/axis cells) and on n_eval_samples ({npart_n} cells). '
+        f'SCOPE, A SMALL PART CANNOT BE CHECKED: {ncov}/{N} rows have at least one quantity to check, {N - ncov} rows (the ALL rows of the 4 CQ recurrent units, seed 42, whose older facts table has no matrix/support) can only be checked on n_eval_samples through the SEEN/UNSEEN split; {n_nocm} matrix partition cells cannot be checked because the ALL row lacks the matrix. Sample-level predictions were not read. Format note: {n_numpy_repr[0]} confusion_matrix cells (the ALL rows of the seed 43/44 units and of Mantis/PatchTST seed 42) are stored as a numpy repr string and not as a Python list, and were parsed with a regex. In addition, the summary.json of the 36 units records partition_failures = 0 (see QA15/QA05).', 'recomputed')
     pe = df.probability_sum_max_abs_error; nn = df.prediction_nan_inf_count
     d7 = pd.DataFrame([{'item': 'rows_with_probability_sum_max_abs_error', 'value': int(pe.notna().sum())}, {'item': 'max_probability_sum_max_abs_error', 'value': float(pe.max())},
                        {'item': 'rows_over_1e-4', 'value': int((pe > 1e-4).sum())}, {'item': 'rows_with_prediction_nan_inf_count', 'value': int(nn.notna().sum())},
                        {'item': 'rows_nan_inf_count_nonzero', 'value': int((nn > 0).sum())}, {'item': 'rows_without_values', 'value': int(pe.isna().sum())},
                        {'item': 'argmax_check', 'value': 'NOT_RUN (needs sample-level predictions)'}])
     f7 = put('QA07', d7, 'partial_detail')
-    rec('QA07', 'NOT_RUN', 'rows (chỉ phần Σprob)', int(pe.notna().sum()), int((pe.notna() & (pe <= 1e-4)).sum()), int((pe > 1e-4).sum()), f7,
-        f'Chỉ kiểm được nửa đầu trên cột đã lưu của bảng: max |Σprob-1| = {float(pe.max()):.3g} (<=1e-4) trên {int(pe.notna().sum())}/{N} dòng, {int(pe.isna().sum())} dòng không có giá trị; '
-        'nửa sau y_pred_index = argmax cần dự đoán cấp mẫu nên chưa chạy, vì vậy không ghi PASS. Có thể chạy lại rẻ trên dự đoán từng unit nếu reviewer cần.', 'NOT_RUN (partial)')
+    rec('QA07', 'NOT_RUN', 'rows (Σprob part only)', int(pe.notna().sum()), int((pe.notna() & (pe <= 1e-4)).sum()), int((pe > 1e-4).sum()), f7,
+        f'Only the first half could be checked, on the stored columns of the table: max |Σprob-1| = {float(pe.max()):.3g} (<=1e-4) on {int(pe.notna().sum())}/{N} rows, {int(pe.isna().sum())} rows have no value; '
+        'the second half, y_pred_index = argmax, needs sample-level predictions and has not been run, so PASS is not recorded. It can be re-run cheaply on the predictions of each unit if the reviewer needs it.', 'NOT_RUN (partial)')
 
     # ---------------- QA08 ----------------
     ok, d8 = qa08_cell_accounting(df)
@@ -387,8 +387,8 @@ def main():
     f = put('QA08', d8all, 'detail')
     nv = int(d8all.n_violations.sum()); nid = len(d8all)
     rec('QA08', 'PASS' if nv == 0 else 'FAIL', 'rows x identities', N * nid, N * nid - nv, nv, f,
-        f'Hàm qa08 của repo chỉ áp dụng được {len(d8)} đẳng thức (tr_/ev_) và {len(d8b)} (trpool_/evpool_) vì bảng không có cột n_cells_eligible và n_cells_observed_nonzero; bổ sung {len(ex)} đẳng thức/bất đẳng thức (total = unavailable + structural + observed_eligible; observed_value >= observed_zero). '
-        'Các đẳng thức cần n_cells_eligible/observed_nonzero không kiểm trực tiếp được. Ô NULL không đánh giá (số dòng đánh giá trong file chi tiết).', 'recomputed')
+        f'Repo function qa08 is applicable only to {len(d8)} identities (tr_/ev_) and {len(d8b)} (trpool_/evpool_) because the table has no columns n_cells_eligible and n_cells_observed_nonzero; added {len(ex)} identities/inequalities (total = unavailable + structural + observed_eligible; observed_value >= observed_zero). '
+        'The identities that need n_cells_eligible/observed_nonzero cannot be checked directly. NULL cells are not evaluated (the number of evaluated rows is in the detail file).', 'recomputed')
 
     # ---------------- QA09 / QA10 ----------------
     dfx = df.copy()
@@ -403,9 +403,9 @@ def main():
         r9.append({'group': str(key), 'n_phases_with_value': len(v), 'monotone_ok': bool(np.all(np.diff(v) <= 1e-12)) if len(v) > 1 else True})
     d9 = pd.DataFrame(r9); ok9 = bool(d9.monotone_ok.all())
     f = put('QA09', d9, 'detail')
-    rec('QA09', 'PASS' if ok9 else 'FAIL', 'nhóm (task, regime, window, split, subgroup, model, seed, pipeline) x 4 phase', len(d9), int(d9.monotone_ok.sum()), int((~d9.monotone_ok).sum()), f,
-        'ev_unavailable_rate không có trong bảng nên tính = ev_n_cells_unavailable / ev_n_cells_total. Hàm qa09 của repo gom nhóm không có model/seed/pipeline nên chạy bản thích ứng (thêm 3 khóa nhóm, cùng điều kiện P1>=P2>=P3>=P4, tol 1e-12). '
-        f'Hàm repo nguyên bản (nhóm gộp) trả {okr}: chỉ tham khảo.', 'recomputed')
+    rec('QA09', 'PASS' if ok9 else 'FAIL', 'groups (task, regime, window, split, subgroup, model, seed, pipeline) x 4 phase', len(d9), int(d9.monotone_ok.sum()), int((~d9.monotone_ok).sum()), f,
+        'ev_unavailable_rate is not in the table, so it is computed as ev_n_cells_unavailable / ev_n_cells_total. Repo function qa09 groups without model/seed/pipeline, so an adapted version was run (3 more group keys, same condition P1>=P2>=P3>=P4, tol 1e-12). '
+        f'The original repo function (pooled groups) returns {okr}: for reference only.', 'recomputed')
     vec = [tuple(r) if not np.isnan(r).any() else (tuple(p) if isinstance(p, (list, np.ndarray)) and len(p) == 3 else None)
            for r, p in zip(sup.to_numpy(dtype=float), df.per_class_support)]
     dfx['_sup'] = vec
@@ -420,10 +420,10 @@ def main():
     a10 = d10[d10.is_ALL_slice]; s10 = d10[~d10.is_ALL_slice]
     chk10 = a10[a10.n_phases_with_support == 4]
     nunc = int((a10.n_phases_with_support < 4).sum()); nbad10 = int((~chk10.fixed_ok).sum())
-    rec('QA10', 'FAIL' if nbad10 else 'PASS', 'nhóm ALL/ALL (task, window, split, model, seed, pipeline) x 4 phase', len(chk10), int(chk10.fixed_ok.sum()), nbad10, f,
-        f'Hàm qa10 của repo tìm cột ev_class_count_c0..2 (không có trong bảng nên chạy rỗng, trả {okr10}, vô nghĩa); dùng c0/c1/c2_support của tập eval so sánh qua P1-P4 trong từng nhóm có model/seed/pipeline, áp cho lát ALL/ALL (cohort FIXED). '
-        f'PHẠM VI MỘT PHẦN: {nunc} nhóm ALL/ALL (4 unit CQ recurrent seed 42) không có support trong bảng nên không kiểm được. '
-        f'Ngoài ra {int((~s10.fixed_ok).sum())}/{len(s10)} nhóm subgroup SEEN/UNSEEN có support đổi theo phase: đúng thiết kế vì cờ seen tính theo cutoff từng phase (seen_flags.py), không tính là vi phạm QA10, nhưng cột population_varies_by_phase = 0 trên mọi dòng subgroup nên cờ này không phản ánh điều đó (lưu ý cho reviewer).', 'recomputed')
+    rec('QA10', 'FAIL' if nbad10 else 'PASS', 'ALL/ALL groups (task, window, split, model, seed, pipeline) x 4 phase', len(chk10), int(chk10.fixed_ok.sum()), nbad10, f,
+        f'Repo function qa10 looks for the columns ev_class_count_c0..2 (not in the table, so it runs empty and returns {okr10}, meaningless); instead the c0/c1/c2_support of the eval set are compared across P1-P4 within each group that has model/seed/pipeline, applied to the ALL/ALL slice (cohort FIXED). '
+        f'PARTIAL SCOPE: {nunc} ALL/ALL groups (the 4 CQ recurrent units, seed 42) have no support in the table and cannot be checked. '
+        f'In addition {int((~s10.fixed_ok).sum())}/{len(s10)} SEEN/UNSEEN subgroup groups have a support that changes with the phase: this is by design because the seen flag is computed with the cutoff of each phase (seen_flags.py) and is not counted as a QA10 violation, but the column population_varies_by_phase = 0 on every subgroup row, so this flag does not reflect it (note for the reviewer).', 'recomputed')
 
     # ---------------- QA05 / QA15 from existing unit evidence ----------------
     man_in = man['inputs_sha256']
@@ -448,16 +448,16 @@ def main():
     q15_ok = int(((du.qa15_violations == 0) & (du.hash_unmatched == 0) & (du.no_salt_match_n == 0) & (du.files_missing_n == 0)).sum())
     linked = int(du.components_sha_in_release_manifest.sum())
     rec('QA15', 'PASS' if q15_ok == n_u and linked == n_u else 'FAIL', 'unit pha B (task x model x seed; 1836 run)', n_u, q15_ok, n_u - q15_ok, f,
-        'Bằng chứng có sẵn, không chạy lại hôm nay: summary.json của 36 gói unit pha B (tmp/s0_v5_inputs/subgroup_facts/*/summary.json; sha256 từng file trong file chi tiết) ghi qa15_violations = 0 (seen_offering != 0 trên EVAL, tính từ dự đoán + cờ seen), '
-        f'hash_unmatched = 0, không thiếu salt/file. {linked}/{n_u} subgroup_components.parquet của các unit khớp sha256 ghi trong meta_release_manifest.json của release này. '
-        'Bảng release không có cột seen_offering nên hàm qa15 của repo không áp dụng trực tiếp lên bảng. Chứng cứ cấp unit.', 'existing evidence cited')
+        'Evidence already available, not re-run today: the summary.json of the 36 phase B unit packages (tmp/s0_v5_inputs/subgroup_facts/*/summary.json; sha256 of each file in the detail file) records qa15_violations = 0 (seen_offering != 0 on EVAL, computed from the predictions + the seen flags), '
+        f'hash_unmatched = 0, no missing salt/file. {linked}/{n_u} subgroup_components.parquet files of the units match the sha256 recorded in the meta_release_manifest.json of this release. '
+        'The release table has no seen_offering column, so the repo function qa15 does not apply directly to the table. Unit-level evidence.', 'existing evidence cited')
     n5ok = int((du.max_diff_all_columns <= 1e-6).sum())
-    rec('QA05', 'PASS' if n5ok == n_u else 'FAIL', 'unit pha B (dòng ALL tính lại từ dự đoán so với bảng dữ kiện)', n_u, n5ok, n_u - n5ok, f,
-        f'Bằng chứng có sẵn: summary.json từng unit ghi sai khác lớn nhất giữa dòng ALL tính lại từ dự đoán cấp mẫu và bảng dữ kiện theo từng cột (builder dùng ngưỡng 1e-12, riêng log_loss/pr_auc_macro chỉ báo cáo). '
-        f'Với ngưỡng 1e-6 của QA05: {n5ok}/{n_u} unit đạt; {n_u - n5ok} unit vượt ngưỡng: ' +
+    rec('QA05', 'PASS' if n5ok == n_u else 'FAIL', 'phase B units (ALL row recomputed from the predictions compared with the facts table)', n_u, n5ok, n_u - n5ok, f,
+        f'Evidence already available: the summary.json of each unit records the largest difference, per column, between the ALL row recomputed from the sample-level predictions and the facts table (the builder uses a threshold of 1e-12; log_loss/pr_auc_macro only reported). '
+        f'With the QA05 threshold of 1e-6: {n5ok}/{n_u} units pass; {n_u - n5ok} units exceed the threshold: ' +
         '; '.join(f'{r.unit} ({r._1})' for r in du[du.max_diff_all_columns > 1e-6][['unit', 'columns_over_1e-6']].itertuples(index=False)) +
-        '. Mọi cột vượt 1e-6 đều thuộc nhóm REPORT_ONLY mà builder khai báo (log_loss, pr_auc_macro, top_label_ece_15, multiclass_nll, cross_entropy, multiclass_brier: bảng dữ kiện cũ dùng clip xác suất 1e-7 và average-precision bản cũ); builder coi là báo cáo chứ không phải lỗi, nhưng QA05 ghi ngưỡng 1e-6 nên vẫn đếm là không đạt; mọi cột khác <= 1e-12. Phạm vi: chỉ dòng ALL của các unit; dòng subgroup dùng cùng hàm từ cùng dự đoán, không có bảng dữ kiện độc lập. '
-        'Cờ qa_metric_recompute_ok = true trên 73,440 dòng là cờ của bên ghi, không dùng làm bằng chứng.', 'existing evidence cited')
+        '. Every column exceeding 1e-6 belongs to the REPORT_ONLY group declared by the builder (log_loss, pr_auc_macro, top_label_ece_15, multiclass_nll, cross_entropy, multiclass_brier: the older facts table used a probability clip of 1e-7 and the older average-precision version); the builder treats them as reported and not as errors, but QA05 states the threshold 1e-6, so they are still counted as not passing; every other column <= 1e-12. Scope: only the ALL rows of the units; subgroup rows use the same function on the same predictions and have no independent facts table. '
+        'The flag qa_metric_recompute_ok = true on 73,440 rows is a flag of the writing side and is not used as evidence.', 'existing evidence cited')
 
     # ---------------- QA18 ----------------
     body = df.drop(columns=['_sg', 'null_reason_map'])
@@ -476,17 +476,17 @@ def main():
     d18 = d18[d18.n_null > 0].sort_values(['is_reason_column', 'n_null_without_reason_wildcard_aware'], ascending=[True, False])
     samp = df.drop(columns=['_sg']).sample(200, random_state=0)
     try:
-        okp, dp = qa18_null_reasons(samp); par = f'hàm repo gốc trên 200 dòng mẫu: passed={okp}, dòng bị gắn cờ={len(dp)}'
+        okp, dp = qa18_null_reasons(samp); par = f'repo original function on 200 sample rows: passed={okp}, rows flagged={len(dp)}'
     except Exception as e:
-        par = f'hàm repo gốc báo lỗi {type(e).__name__} trên dòng mẫu (ô dạng list)'
+        par = f'repo original function raised {type(e).__name__} on the sample rows (list-type cells)'
     f = put('QA18', d18, 'detail')
     dd = d18[~d18.is_reason_column]
     nnull = int(dd.n_null.sum()); nbad_cells = int(dd.n_null_without_reason_wildcard_aware.sum())
     ncols_bad = int((dd.n_null_without_reason_wildcard_aware > 0).sum())
-    rec('QA18', 'PASS' if nbad_cells == 0 else 'FAIL', 'ô NULL (loại các cột *_reason)', nnull, nnull - nbad_cells, nbad_cells, f,
-        'Mọi ô NULL phải có khóa trong null_reason_map của dòng. Bản vector hóa tương đương qa18 của repo (hàm gốc dùng iterrows, chậm và lỗi với ô list), hỗ trợ khóa wildcard (vd val_*, *_prev) bằng fnmatch; loại 100% NULL của các cột *_reason (chính chúng là cột mã lý do). '
-        f'Kết quả: {nbad_cells} ô NULL không có lý do trong null_reason_map, thuộc {ncols_bad} cột (vd run_id_ref, top_label_ece_15, multiclass_nll, probe_*, strict_share, variant_role); hầu hết các cột này có NULL nhưng lý do chỉ nằm ở cột *_reason hoặc không có. '
-        f'Chỉ khớp khóa chính xác như hàm gốc (không wildcard): {int(dd.n_null_without_reason_exact_key.sum())} ô. Nếu tính cả cột *_reason: {int(d18.n_null_without_reason_wildcard_aware.sum())} ô. {par}.', 'recomputed')
+    rec('QA18', 'PASS' if nbad_cells == 0 else 'FAIL', 'NULL cells (excluding the *_reason columns)', nnull, nnull - nbad_cells, nbad_cells, f,
+        'Every NULL cell must have its key in the null_reason_map of the row. Vectorized equivalent of the repo qa18 (the original function uses iterrows, is slow and fails on list cells), supporting wildcard keys (e.g. val_*, *_prev) through fnmatch; the 100% NULL *_reason columns are excluded (they are themselves the reason-code columns). '
+        f'Result: {nbad_cells} NULL cells have no reason in null_reason_map, in {ncols_bad} columns (e.g. run_id_ref, top_label_ece_15, multiclass_nll, probe_*, strict_share, variant_role); most of these columns have NULLs but the reason is only in the *_reason column or absent. '
+        f'Exact key match only, as in the original function (no wildcard): {int(dd.n_null_without_reason_exact_key.sum())} cells. If the *_reason columns are included: {int(d18.n_null_without_reason_wildcard_aware.sum())} cells. {par}.', 'recomputed')
 
     # ---------------- QA19 ----------------
     ok19, d19 = qa19_roles(df.drop(columns=['_sg']), dic)
@@ -494,8 +494,8 @@ def main():
     d19b = pd.concat([d19.assign(kind='repo qa19: column missing or empty role'), un[['column_name', 'block', 'role']].assign(kind='role == UNASSIGNED')], ignore_index=True, sort=False)
     f = put('QA19', d19b, 'detail')
     nc = len(dic)
-    rec('QA19', 'FAIL' if len(un) else ('PASS' if ok19 else 'FAIL'), 'cột', nc, nc - len(un), len(un), f,
-        f'Hàm qa19 của repo (role khác rỗng) trả {ok19}: {nc}/{nc} cột có giá trị role và từ điển trùng đúng tập cột bảng. Nhưng {len(un)} cột có role = UNASSIGNED (chưa gán vai trò thực); điều kiện "100% cột có role" đọc nghiêm là chưa đạt nên ghi FAIL; reviewer quyết định có coi UNASSIGNED là role hợp lệ không. Danh sách cột trong file chi tiết.', 'recomputed')
+    rec('QA19', 'FAIL' if len(un) else ('PASS' if ok19 else 'FAIL'), 'columns', nc, nc - len(un), len(un), f,
+        f'Repo function qa19 (role not empty) returns {ok19}: {nc}/{nc} columns have a role value and the dictionary matches exactly the set of table columns. But {len(un)} columns have role = UNASSIGNED (no real role assigned); read strictly, the condition "100% of columns have a role" is not met, so FAIL is recorded; the reviewer decides whether UNASSIGNED counts as a valid role. The list of columns is in the detail file.', 'recomputed')
 
     # ---------------- QA20 ----------------
     ok20, d20 = qa20_unique_keys(df)
@@ -505,8 +505,8 @@ def main():
                          {'table': 'seed_agg', 'key': kagg, 'rows': len(agg), 'distinct': int(agg[kagg].nunique()), 'dup_rows': dagg, 'null_keys': int(agg[kagg].isna().sum())}])
     f = put('QA20', d20b, 'detail')
     nd = len(d20) + dagg
-    rec('QA20', 'PASS' if ok20 and dagg == 0 else 'FAIL', 'dòng (khóa meta_obs_id)', N + len(agg), N + len(agg) - nd, nd, f,
-        f'Hàm qa20 của repo trên bảng seed-level; thêm kiểm khóa {kagg} của bảng seed_agg.', 'recomputed')
+    rec('QA20', 'PASS' if ok20 and dagg == 0 else 'FAIL', 'rows (key meta_obs_id)', N + len(agg), N + len(agg) - nd, nd, f,
+        f'Repo function qa20 on the seed-level table; plus a check of the key {kagg} of the seed_agg table.', 'recomputed')
 
     # ---------------- QA24 ----------------
     ok24, d24 = qa24_run_level_invariants(df)
@@ -517,9 +517,9 @@ def main():
     present_default = [c for c in RUN_LEVEL_COLS if c in df]
     f = put('QA24', pd.concat([d24.assign(scope='repo default columns'), d24x.assign(scope='extended columns')], ignore_index=True), 'detail')
     ng = df.run_id_after.nunique(); ncell = ng * len(set(present_default) | set(EXT)); nfail = len(d24) + len(d24x)
-    rec('QA24', 'PASS' if ok24 and ok24x else 'FAIL', 'cặp (run, cột run-level)', ncell, ncell - nfail, nfail, f,
-        f'{ng} run (run_id_after). Hàm qa24 của repo với cột mặc định (chỉ {len(present_default)} cột có trong bảng: {",".join(present_default)}) và danh sách mở rộng {len(EXT)} cột run-level có thật trong bảng (s_eff*, probe, thời gian, năng lượng, số tham số). '
-        'Kiểm hằng số trên mọi phase/split/subgroup của một run. Không đưa s_leak_probe_n_eval vào danh sách vì cột này là số mẫu eval của probe, hằng số trong một run x eval_split nhưng khác nhau giữa VALIDATION và TEST (kiểm tra thực nghiệm), nên thuộc cấp split, không phải cấp run.', 'recomputed')
+    rec('QA24', 'PASS' if ok24 and ok24x else 'FAIL', 'pairs (run, run-level column)', ncell, ncell - nfail, nfail, f,
+        f'{ng} runs (run_id_after). Repo function qa24 with the default columns (only {len(present_default)} columns present in the table: {",".join(present_default)}) and the extended list of {len(EXT)} run-level columns that really exist in the table (s_eff*, probe, time, energy, number of parameters). '
+        'Constant check over all phases/splits/subgroups of a run. s_leak_probe_n_eval is not put in the list because this column is the number of eval samples of the probe, constant within a run x eval_split but different between VALIDATION and TEST (checked empirically), so it belongs to the split level, not the run level.', 'recomputed')
 
     FL = [c for c in df.columns if c.startswith('qa_')]
     put('ROWFLAGS', pd.DataFrame([{'flag': c, 'n_true': int(df[c].sum()), 'n_false': int((~df[c]).sum()), 'n_null': int(df[c].isna().sum())} for c in FL] +
@@ -555,8 +555,8 @@ def main():
     sc = di.groupby('scope').match.agg(['size', 'sum']).reset_index()
     nmis = int((~di.match).sum())
     rec('QA16', 'PASS' if nmis == 0 else 'FAIL', 'file', len(di), int(di.match.sum()), nmis, f,
-        'Tính lại sha256 hôm nay và so với: sha256sums.txt của release, inputs_sha256 + s0_v5_sha256 + children trong manifest, bản sao bàn giao pha B (delivery_phaseB_r2_20261123/release_r2), sha256sums.txt của 36 gói unit. '
-        f'{n_na} file đầu vào (đầu vào của phần LO, không đổi so với r2) không còn trên máy này nên chỉ giữ sha256 ghi trong manifest (NOT_AVAILABLE_LOCALLY, không tính vi phạm). Biên nhận Drive (rclone check --checksum, 458 file, 0 khác biệt, 23/11/2026) ở CQ/resuilt/delivery_phaseB_r2_20261123_receipt.txt chỉ được trích dẫn. Chi tiết: ' +
+        'Recomputed the sha256 today and compared with: the sha256sums.txt of the release, inputs_sha256 + s0_v5_sha256 + children in the manifest, the phase B handover copy (delivery_phaseB_r2_20261123/release_r2), the sha256sums.txt of the 36 unit packages. '
+        f'{n_na} input files (inputs of the LO part, unchanged from r2) are no longer on this machine, so only the sha256 recorded in the manifest is kept (NOT_AVAILABLE_LOCALLY, not counted as a violation). The Drive receipt (rclone check --checksum, 458 files, 0 differences, 23/11/2026) in CQ/resuilt/delivery_phaseB_r2_20261123_receipt.txt is only quoted. Details: ' +
         '; '.join(f'{r.scope} {int(r["sum"])}/{r["size"]}' for _, r in sc.iterrows()) + '.', 'recomputed')
 
     json.dump(dict(run_date=RUN_DATE, code_commit=git_head(), results=RES), open(OUT + '/qa_results_raw.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1, default=str)

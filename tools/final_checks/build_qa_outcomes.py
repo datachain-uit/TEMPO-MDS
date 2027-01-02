@@ -281,7 +281,7 @@ inp = pd.read_csv(C['qa21'] + '/qa21_inputs_sha256.csv'); inp['file'] = [f"{re.s
 put_df(inp[['input', 'file', 'sha256', 'n_rows']], 'qa21_inputs_sha256.csv', sha(C['qa21'] + '/qa21_inputs_sha256.csv'), 'file column replaced by a neutral identifier made from the input name')
 npass = int((TT.result == 'PASS').sum()); r = REL.loc['QA21']
 idx('qa21_conditions.csv', '', 'computed')
-row('QA21', 'điều kiện của kiểm (5 điều)', 5, npass, 5 - npass, 'PASS' if npass == 5 else 'FAIL', ('evidence/qa21_conditions.csv', sha(E / 'qa21_conditions.csv')),
+row('QA21', 'conditions of the guard', 5, npass, 5 - npass, 'PASS' if npass == 5 else 'FAIL', ('evidence/qa21_conditions.csv', sha(E / 'qa21_conditions.csv')),
     'Scope: the five registered conditions on the 36 units and 1,836 runs; condition 2 is computed per enrollment row from the offering end date, not per event; condition 5 on the 12 S1 states with a multivariate imputer; dictionary of the run: the eight behavioural prefix bases of CQ are exempted, and the per-phase coverage families are treated as behaviour observed up to the cutoff. ' + ' | '.join(f'C{c}: {e}' for c, _, _, e in conds) + '.', C['run_date'], C['code_commit'])
 
 # =============================== QA23 ====================================================
@@ -298,7 +298,7 @@ ok23 = int(S.qa23_ok.sum())
 row('QA23', REL.loc['QA23'].unit, len(S), ok23, len(S) - ok23, 'PASS' if ok23 == len(S) else 'FAIL', ('evidence/qa23_summary_by_phase.csv', sha(E / 'qa23_summary_by_phase.csv')),
     f"Scope: the 24 task x window x phase cells on all TRAIN rows, with the dictionary of the run (the eight behavioural prefix bases of CQ exempted; the per-phase coverage families treated as behaviour observed up to the cutoff) and the review table (sha256 {sha(C['review_table'])[:16]}… of the review table; the copy in the evidence carries the label of the ground of each column; {len(R)} columns: " +
     ', '.join(f'{int(n)} by {g}' for g, n in R.groupby('ground_of_the_review').size().items()) + f'). Columns at or above the threshold: {int(S.n_needs_review.sum())} column-cells; columns at or above the threshold that are not in the review table: {len(U)}; table columns not at or above the threshold in this audit: {int((~R.flagged_in_this_audit).sum())}. Thresholds and scope as registered.',
-    C['run_date'], C['code_commit'], name='Kiểm toán liên hệ proxy nhãn')
+    C['run_date'], C['code_commit'], name='audit of inputs associated with the label')
 
 # =============================== QA07 and QA12: one per-file table =======================
 KEY = ['unit', 'window_id', 'pipeline_id', 'eval_split', 'phase_id']
@@ -332,8 +332,8 @@ eqv = int(ALL.sha256_equals_reference.sum()); hasv = int(ALL.reference_sha256_av
 vt = ALL[ALL.val_test_key_overlap.notna()]
 scope = (f'Scope: all {F(n_all)} prediction files of the 1,836 runs (8 each: VALIDATION and TEST, four phases), every file read: {F(len(A1))} files of {n_runs_read} runs (204 recurrent runs and 17 MantisV2 runs of CQ seed 42, window W2; file_set "per-run files") and {F(n_other)} files of the other {F(1836 - n_runs_read)} runs (36 units minus those runs; file_set "per-unit files"). '
          f'The sha256 of every file is in evidence/qa07_qa12_prediction_files.csv.')
-row('QA07', 'file dự đoán', n_all, ok07, n_all - ok07, 'PASS' if ok07 == n_all else 'FAIL', ef_all, scope + ' Method: per file: columns present, no NaN or inf, probabilities in [0, 1], |sum of probabilities - 1| within 1e-4, y_true and y_pred valid labels, y_pred equal to the argmax, no y_pred below the maximum probability (ties counted separately); all criteria are computed from the file for every one of the files.', C['run_date'], C['code_commit'])
-row('QA12', 'file dự đoán VALIDATION/TEST', n_all, ok12, n_all - ok12, 'PASS' if ok12 == n_all else 'FAIL', ef_all,
+row('QA07', 'prediction files', n_all, ok07, n_all - ok07, 'PASS' if ok07 == n_all else 'FAIL', ef_all, scope + ' Method: per file: columns present, no NaN or inf, probabilities in [0, 1], |sum of probabilities - 1| within 1e-4, y_true and y_pred valid labels, y_pred equal to the argmax, no y_pred below the maximum probability (ties counted separately); all criteria are computed from the file for every one of the files.', C['run_date'], C['code_commit'])
+row('QA12', 'prediction files of the validation and test partitions', n_all, ok12, n_all - ok12, 'PASS' if ok12 == n_all else 'FAIL', ef_all,
     scope + f' Method: per file: eval_split equals the split of the file; no null or duplicate enrollment_id_hash; every hash is the salted hash of a real enrollment of the same window, split and phase (rows outside the population: {int(ALL.qa12_n_not_in_population.sum())}); no synthetic-like column name; VALIDATION and TEST keys of one run and phase disjoint ({int(vt.val_test_key_overlap.sum())} shared keys over {F(len(vt))} pairs).', C['run_date'], C['code_commit'])
 
 # =============================== QA13 =====================================================
@@ -388,7 +388,7 @@ eqr = int(ALL13.sha256_equals_recorded.sum()); dif = ALL13[~ALL13.sha256_equals_
 dif_rec = int((dif.kind == 'recurrent').sum()); dif_w2 = sorted(dif[(dif.kind == 'mantis')].pipeline_id.tolist(), key=lambda x: int(x[1:])); eq_w2 = sorted(ALL13[(ALL13.sha256_equals_recorded) & (ALL13.index < len(KIND)) & (ALL13.kind == 'mantis')].pipeline_id.tolist(), key=lambda x: int(x[1:]))
 w2_arg = int(mm.saved_probabilities_argmax_equals_predictions.astype(str).eq('True').sum())
 assert (dif.recorded_hash_kind == 'sha256_from_file_listing').all() and not (CK.checkpoint_sha256 != CK.recorded_sha256).any()
-row('QA13', 'lần chạy', n13, p13, n13 - p13, st13, ('evidence/qa13_runs.csv', sha(E / 'qa13_runs.csv')),
+row('QA13', 'runs', n13, p13, n13 - p13, st13, ('evidence/qa13_runs.csv', sha(E / 'qa13_runs.csv')),
     f'Scope: all {F(n13)} runs are checked on the stored checkpoints, in two kinds of evidence. Checkpoint sha256 equal to the recorded sha256: {F(eqr)} runs (all {F(len(CK))} runs read here and {len(eq_w2)} of the {len(mm)} MantisV2 W2 runs: {", ".join(eq_w2)}). Recorded sha256 refers to another file: {len(dif)} runs ({dif_rec} recurrent runs of CQ seed 42 and {len(dif_w2)} MantisV2 W2 runs: {", ".join(dif_w2)}). '
     f'Basis of the pass: {F(len(KIND))} runs by the stored verdict ({len(rec)} recurrent runs of CQ seed 42, verdict_final, and {len(mm)} MantisV2 runs of CQ seed 42, window W2, run_pass), which does not test the recorded hash; {F(len(CK))} runs read with qa13_checkpoints.py ({F(fam.get("checkpoint", 0))} recurrent or PatchTST runs and {F(fam.get("mantis_probe", 0))} MantisV2 runs, {CK.unit.nunique()} units). '
     f'For the {len(dif)} runs whose recorded hash refers to another file, the recorded hash is the hash of the loose file listed for the same cell in a listing of the files of the cell (hash kind sha256_from_file_listing), while the checkpoint checked here is the one stored with the run of the data set; the two files were not compared. Columns recorded_sha256 and sha256_equals_recorded of qa13_runs.csv and qa13_recorded_hashes_by_run.csv give the values. '

@@ -30,7 +30,7 @@ def fix(text):
         ('CQ/organized_moved_20261029/', 'CQ/'), ('LO/organized_moved_20261029/', 'LO/'),
         ('Jobs/LO/.../lo_static_v2_seed42_20261026/models', 'LO/L1_runs/S3_model/primary/release=LO_STATIC_V2/lo_static_v2_seed42_20261026/models'),
         ('at the root of Jobs/', 'at the root of Results/'), ('Jobs-relative path', 'Results-relative path'),
-        ('Thư mục (dưới `Jobs/`)', 'Thư mục (dưới `Results/`)'), ('ở gốc `Jobs/`', 'ở gốc `Results/`'),
+        ('Folder (under `Jobs/`)', 'Folder (under `Results/`)'), ('at the root of `Jobs/`', 'at the root of `Results/`'),
     ):
         text = text.replace(a, b)
     return text
@@ -144,81 +144,81 @@ def row(task, tier, seed, key, date, exporter, content, status):
 
 
 facts = [
-    row('CQ', 'F1 RNN/LSTM/GRU/BILSTM', 42, 'CQ F1 R4', '2026-10-23', '`tools/export_cq_recurrent_grid_report.py` (suy ra từ tên file + ngày, commit `5b14052`)', '1.632 ô, 204 run, 4.896 per-class, 14.688 bootstrap per-class; V0-V16 × W1-W3', 'Chưa có receipt cho cả export; 153/204 run có receipt tiền nhiệm (runner suy ra commit `ce0486e`); layout: LSTM+RNN `b747da1e…`, GRU+BILSTM `f99c3d32…`; 51 RNN chạy khi chưa commit'),
-    row('CQ', 'F1 (lát)', 42, 'CQ F1 R4 slices', '2026-11-03', '`tools/reconcile_cq_r4_slices_from_predictions_20261103.py`', '4.896 lát ALL/STRICT/OVERLAP; phân hoạch confusion matrix PASS', 'ALL lấy từ R4; STRICT/OVERLAP tính lại trên dự đoán đã lưu'),
-    row('CQ', 'F2 PatchTST V0-V6', 42, 'CQ F2 PatchTST V0-V6', '2026-11-03', '`tools/build_cq_patchtst_v0_v6_full_facts_20261103.py`', '168 ô sanity, 504 lát, 504 per-class, 1.512 bootstrap, 21 run; 672 lát SEEN/UNSEEN', 'runner `29da3b25…`, layout `367bf42b…`; không có receipt'),
-    row('LO', 'F1 RNN/LSTM/GRU/BILSTM static-v2', 42, 'LO F1 static-v2', '2026-11-02', '`tools/export_lo_static_v2_r4_20261102.py` (suy ra từ tên file + ngày, commit `834ad30`)', '1.632 ô, 204 run, 4.896 lát (phân hoạch PASS)', 'runner `b0e5ae12…`, layout `84761775…`; không có receipt; năng lượng ESTIMATED (D-35)'),
+    row('CQ', 'F1 RNN/LSTM/GRU/BILSTM', 42, 'CQ F1 R4', '2026-10-23', '`tools/export_cq_recurrent_grid_report.py` (inferred from file name + date, commit `5b14052`)', '1,632 cells, 204 runs, 4,896 per-class, 14,688 bootstrap per-class; V0-V16 × W1-W3', 'No receipt for the whole export; 153/204 runs have a prior receipt (runner inferred as commit `ce0486e`); layout: LSTM+RNN `b747da1e…`, GRU+BILSTM `f99c3d32…`; 51 RNN runs executed before being committed'),
+    row('CQ', 'F1 (slices)', 42, 'CQ F1 R4 slices', '2026-11-03', '`tools/reconcile_cq_r4_slices_from_predictions_20261103.py`', '4,896 ALL/STRICT/OVERLAP slices; confusion matrix partition PASS', 'ALL taken from R4; STRICT/OVERLAP recomputed on the stored predictions'),
+    row('CQ', 'F2 PatchTST V0-V6', 42, 'CQ F2 PatchTST V0-V6', '2026-11-03', '`tools/build_cq_patchtst_v0_v6_full_facts_20261103.py`', '168 sanity cells, 504 slices, 504 per-class, 1,512 bootstrap, 21 runs; 672 SEEN/UNSEEN slices', 'runner `29da3b25…`, layout `367bf42b…`; no receipt'),
+    row('LO', 'F1 RNN/LSTM/GRU/BILSTM static-v2', 42, 'LO F1 static-v2', '2026-11-02', '`tools/export_lo_static_v2_r4_20261102.py` (inferred from file name + date, commit `834ad30`)', '1,632 cells, 204 runs, 4,896 slices (partition PASS)', 'runner `b0e5ae12…`, layout `84761775…`; no receipt; energy ESTIMATED (D-35)'),
 ]
 support = [
-    row('CQ', 'hỗ trợ offering', 42, 'CQ class_offering_support', '2026-11-03', '`tools/export_cq_class_offering_support_20261103.py`', 'support theo lớp × offering và cờ cell', 'Bản gốc của M-05 CQ'),
-    row('CQ', 'bootstrap theo cụm offering', 42, 'CQ offering bootstrap', '2026-11-08', '`tools/finalize_cq_offering_bootstrap_20261108.py`', '600 ô bị cờ, 1.800 dòng lớp, B = 2.000', 'Đã đối chiếu join và support (PASS)'),
-    row('LO', 'hỗ trợ offering + bootstrap', 42, 'LO offering support+bootstrap', '2026-11-07', '`tools/export_lo_offering_support_20261106.py`', '1.632 ô, 4.896 dòng lớp, B = 2.000; 544 dòng NOT_ESTIMABLE_SINGLE_OFFERING', 'Có thư mục `lo_offering_bootstrap_delivery_20261107` cùng nội dung bootstrap (7 file)'),
-    row('CQ', 'S2 / Radius / kappa', 42, 'CQ S2 kappa', '2026-11-07', 'gói M-06 (chuyên biệt, không có script riêng trong repo)', '108 dòng S2, 24 dòng Radius, `kappa_reached` đã định nghĩa', 'Hash ledger 36 manifest tính lại, không có tham chiếu độc lập'),
-    row('LO', 'S2 / Radius / kappa', 42, 'LO S2 kappa', '2026-11-08', 'gói M-06', '108 dòng S2, 24 dòng Radius; `radius_parent_identity_check.csv` 24/24', 'Parent ID kiểm gián tiếp qua manifest/đường dẫn'),
-    row('LO', 'ablation static no_static', 42, 'LO M-03 ablation', '2026-11-08', 'gói M-03', '16 dòng so sánh W1 × V0/V8, 64 lát SEEN/UNSEEN × STRICT/OVERLAP', 'So sánh tổng hợp, không paired'),
-    row('CQ', 'registry split', 42, 'CQ split registry', '2026-11-08', '`tools/build_split_registry_final_20261108.py`', '`split_registry_cq_v2_2.{csv,json}` + khối A-G, STRICT theo pha, thời lượng offering', 'M-07'),
-    row('LO', 'registry split', 42, 'LO split registry', '2026-11-08', '`tools/build_split_registry_final_20261108.py`', '`split_registry_lo_v3_1.{csv,json}` + bảng lý do loại', 'M-07'),
-    row('CQ', 'quần thể raw', 42, 'CQ raw population', '2026-11-08', 'đối chiếu `process_user.py` + log lúc tạo', '3.330.294 user → 11.807.090 enrollment → 3.192.206 có nhãn + 8.614.884 không nhãn', 'Chuẩn: số đếm, không có hash byte lịch sử'),
+    row('CQ', 'offering support', 42, 'CQ class_offering_support', '2026-11-03', '`tools/export_cq_class_offering_support_20261103.py`', 'support per class × offering and cell flag', 'Original version of M-05 CQ'),
+    row('CQ', 'bootstrap by offering cluster', 42, 'CQ offering bootstrap', '2026-11-08', '`tools/finalize_cq_offering_bootstrap_20261108.py`', '600 flagged cells, 1,800 class rows, B = 2,000', 'Join and support cross-checked (PASS)'),
+    row('LO', 'offering support + bootstrap', 42, 'LO offering support+bootstrap', '2026-11-07', '`tools/export_lo_offering_support_20261106.py`', '1,632 cells, 4,896 class rows, B = 2,000; 544 NOT_ESTIMABLE_SINGLE_OFFERING rows', 'Folder `lo_offering_bootstrap_delivery_20261107` with the same bootstrap content exists (7 files)'),
+    row('CQ', 'S2 / Radius / kappa', 42, 'CQ S2 kappa', '2026-11-07', 'package M-06 (specialised, no separate script in the repo)', '108 S2 rows, 24 Radius rows, `kappa_reached` defined', 'Ledger hash of 36 manifests recomputed, no independent reference'),
+    row('LO', 'S2 / Radius / kappa', 42, 'LO S2 kappa', '2026-11-08', 'package M-06', '108 S2 rows, 24 Radius rows; `radius_parent_identity_check.csv` 24/24', 'Parent ID checked indirectly through manifest/path'),
+    row('LO', 'ablation static no_static', 42, 'LO M-03 ablation', '2026-11-08', 'package M-03', '16 comparison rows W1 × V0/V8, 64 SEEN/UNSEEN × STRICT/OVERLAP slices', 'Aggregate comparison, not paired'),
+    row('CQ', 'registry split', 42, 'CQ split registry', '2026-11-08', '`tools/build_split_registry_final_20261108.py`', '`split_registry_cq_v2_2.{csv,json}` + blocks A-G, STRICT per phase, offering durations', 'M-07'),
+    row('LO', 'registry split', 42, 'LO split registry', '2026-11-08', '`tools/build_split_registry_final_20261108.py`', '`split_registry_lo_v3_1.{csv,json}` + table of exclusion reasons', 'M-07'),
+    row('CQ', 'raw population', 42, 'CQ raw population', '2026-11-08', 'cross-check of `process_user.py` + log at creation time', '3,330,294 users → 11,807,090 enrollments → 3,192,206 labelled + 8,614,884 unlabelled', 'Standard: counts, no historical byte hash'),
 ]
-exploratory = [row('CQ', 'F3 Mantis (EXPLORATORY)', 42, 'CQ Mantis facts (EXPLORATORY)', '2026-11-08', '`tools/mantis_standardize_runs_20261108.py`, `tools/run_standard_audit_pruned_20261108.py`', '7 cell (V1 W1-W3, V13 W1-W3, V3 W1); 56 ô sanity, 168 lát, B = 2.000', 'NGOÀI bài giai đoạn 1; xuất riêng, không gộp vào bảng chính (quyết định 36/37)')]
-meta = [row('CQ+LO', 'đầu vào M-13', 42, 'M-13 inputs', '2026-11-08', '`tools/build_m13_s0_v3_20261108.py`, `tools/assemble_f0_cq_partial_triad_20261108.py`', 'S0 profile 48 dòng, Z_M 5 dòng, F0 CQ 24 dòng', 'Không phải meta-release; ba quy ước S0 chờ phía viết xác nhận')]
-head = '| Task | Tầng | Seed | Thư mục (dưới `Jobs/`) | Ngày | Công cụ xuất | Nội dung | Số file | Trạng thái / ghi chú |\n|---|---|---|---|---|---|---|---|---|'
+exploratory = [row('CQ', 'F3 Mantis (EXPLORATORY)', 42, 'CQ Mantis facts (EXPLORATORY)', '2026-11-08', '`tools/mantis_standardize_runs_20261108.py`, `tools/run_standard_audit_pruned_20261108.py`', '7 cells (V1 W1-W3, V13 W1-W3, V3 W1); 56 sanity cells, 168 slices, B = 2,000', 'OUTSIDE the phase 1 paper; exported separately, not merged into the main tables (decision 36/37)')]
+meta = [row('CQ+LO', 'M-13 inputs', 42, 'M-13 inputs', '2026-11-08', '`tools/build_m13_s0_v3_20261108.py`, `tools/assemble_f0_cq_partial_triad_20261108.py`', 'S0 profile 48 rows, Z_M 5 rows, F0 CQ 24 rows', 'Not a meta-release; three S0 conventions await confirmation from the author side')]
+head = '| Task | Tier | Seed | Folder (under `Jobs/`) | Date | Export tool | Content | Files | Status / note |\n|---|---|---|---|---|---|---|---|---|'
 
 archive = """
-**CQ** (`Jobs/CQ/organized_moved_20261029/L2_facts/fact_exports/`): `cq_f1_oldfamilies_l2_ingest_r2_20261021`, `cq_f1_allfamilies_l2_ingest_r3_20261021`, `cq_recurrent_allfamilies_grid_r3_20261021`, `cq_recurrent_batch2048_slice_r2_20261019`, `cq_recurrent_batch2048_slice_r3_partition_20261021`, `review_20261019_window_phase`, `vastai_f1_l2_exports_20261016`, `cq_r4_provenance_20261103_DRAFT` (bản nháp provenance của R4). Pilot trong `L2_facts/audits_and_evidence/`: `patchtst_determinism_pilot_20261015`; trong `L1_runs/S3_model/run_bundles/`: `cq_patchtst_d23_stability_pilot_20261026`.
+**CQ** (`Jobs/CQ/organized_moved_20261029/L2_facts/fact_exports/`): `cq_f1_oldfamilies_l2_ingest_r2_20261021`, `cq_f1_allfamilies_l2_ingest_r3_20261021`, `cq_recurrent_allfamilies_grid_r3_20261021`, `cq_recurrent_batch2048_slice_r2_20261019`, `cq_recurrent_batch2048_slice_r3_partition_20261021`, `review_20261019_window_phase`, `vastai_f1_l2_exports_20261016`, `cq_r4_provenance_20261103_DRAFT` (draft provenance of R4). Pilot in `L2_facts/audits_and_evidence/`: `patchtst_determinism_pilot_20261015`; in `L1_runs/S3_model/run_bundles/`: `cq_patchtst_d23_stability_pilot_20261026`.
 
-**LO** (`Jobs/LO/organized_moved_20261029/L2_facts/fact_exports/`): `lo_recurrent_allfamilies_grid_r2_20261021`, `lo_l2_ingest_closure_seed42_20261025`, `review_20261019_window_phase`, `review_20261019_window_phase_r2`. Ablation 19/10: `L2_facts/audits_and_evidence/static_probe_w1_v0_20261019` và `static_contract_history_20261019` (layout lịch sử 15 cột, không thay thế ablation 13 cột của M-03).
+**LO** (`Jobs/LO/organized_moved_20261029/L2_facts/fact_exports/`): `lo_recurrent_allfamilies_grid_r2_20261021`, `lo_l2_ingest_closure_seed42_20261025`, `review_20261019_window_phase`, `review_20261019_window_phase_r2`. Ablation 19/10: `L2_facts/audits_and_evidence/static_probe_w1_v0_20261019` and `static_contract_history_20261019` (historical 15-column layout, does not replace the 13-column ablation of M-03).
 
-Không thư mục nào ở mục này là facts của bài; chỉ giữ để truy vết. Danh sách tên lấy từ listing Drive ngày %s, chưa kiểm hash.""" % NOW
+No folder in this section is facts of the paper; they are kept only for traceability. The list of names is taken from the Drive listing of %s, hashes not checked.""" % NOW
 
-md = f"""# FACTS_OF_RECORD — facts của bài, giai đoạn 1 (seed 42)
+md = f"""# FACTS_OF_RECORD — facts of the paper, phase 1 (seed 42)
 
-Lập ngày {NOW} bởi đội code. File này chỉ ra, cho từng (task, tầng, seed), thư mục nào trên Drive là facts của bài, ngày, công cụ xuất, số file và SHA-256. Hash từng file nằm ở `FACTS_OF_RECORD_sha256.txt` cạnh file này ({total} file thuộc {len(INV)} thư mục); các bảng chính có hash ngay dưới đây. Mọi giá trị trong báo cáo phải lấy từ các thư mục ở mục A và B; mục E là lưu trữ.
+Written on {NOW} by the code team. This file shows, for each (task, tier, seed), which folder on Drive holds the facts of the paper, the date, the export tool, the number of files and the SHA-256. The hash of each file is in `FACTS_OF_RECORD_sha256.txt` next to this file ({total} files in {len(INV)} folders); the main tables have their hashes right below. Every value in a report must be taken from the folders in sections A and B; section E is an archive.
 
-Release: CQ_V2_2, data_release_id `{CQ_REL}`; LO_V3_1, data_release_id `{LO_REL}`. Registry hiện tại trong repo: `{REGISTRY_NOW}` (các export không ghi revision registry; suy ra từ commit runner: R4 LSTM/GRU/BILSTM `registries_rev_2026-10-14_r1`, LO static-v2 `registries_rev_2026-10-25_r1`, PatchTST `registries_rev_2026-10-27_r1`).
+Release: CQ_V2_2, data_release_id `{CQ_REL}`; LO_V3_1, data_release_id `{LO_REL}`. Current registry in the repo: `{REGISTRY_NOW}` (the exports do not record a registry revision; inferred from the runner commit: R4 LSTM/GRU/BILSTM `registries_rev_2026-10-14_r1`, LO static-v2 `registries_rev_2026-10-25_r1`, PatchTST `registries_rev_2026-10-27_r1`).
 
-Đường dẫn trong file này tính từ gốc thư mục chia sẻ `Results/`, theo bố cục Drive ngày 09/11/2026 (`CQ/` và `LO/` gồm L0_registry, L1_runs, L2_facts, L3_meta; `cross_task_meta/`; xem `README.md` và `DRIVE_LAYOUT_MIGRATION_20261109.md` ở gốc). Các bản `Jobs/...` cũ còn được giữ nguyên ở cây cũ để đối chiếu hash và không còn là nơi tham chiếu.
+Paths in this file are counted from the root of the shared folder `Results/`, following the Drive layout of 09/11/2026 (`CQ/` and `LO/` contain L0_registry, L1_runs, L2_facts, L3_meta; `cross_task_meta/`; see `README.md` and `DRIVE_LAYOUT_MIGRATION_20261109.md` at the root). The old `Jobs/...` copies are kept unchanged in the old tree for hash comparison and are no longer the reference location.
 
-## A. Facts của bài (seed 42)
+## A. Facts of the paper (seed 42)
 
 {head}
 {chr(10).join(facts)}
 
-Không có facts LO F2 và không có seed 43/44 trong giai đoạn 1.
+There are no LO F2 facts and no seed 43/44 in phase 1.
 
-## B. Bằng chứng hỗ trợ cùng seed
+## B. Supporting evidence for the same seed
 
 {head}
 {chr(10).join(support)}
 
-## C. Khám phá (EXPLORATORY), không thuộc bài giai đoạn 1
+## C. Exploratory (EXPLORATORY), not part of the phase 1 paper
 
 {head}
 {chr(10).join(exploratory)}
 
-## D. Đầu vào tầng meta
+## D. Inputs of the meta layer
 
 {head}
 {chr(10).join(meta)}
 
-## E. Lưu trữ — không phải facts của bài
+## E. Archive — not facts of the paper
 {archive}
 
-## F. Quy ước đã áp dụng
-- **Năng lượng:** NVML ước lượng (ESTIMATED), phạm vi GPU-only, không phải năng lượng toàn máy hay CO2; TIME là cơ sở chi phí chính. LO static-v2 ghi ESTIMATED (D-35), không gán lại NOT_MEASURED.
-- **Clip xác suất (M-16):** từ 08/11 mã dùng clip 1e-12 float64 rồi chuẩn hóa hàng; facts cũ (R4, static-v2, PatchTST V0-V6) giữ ngưỡng 1e-7 và provenance cũ, không gắn lại nhãn.
-- **AccTEMPO:** `acctempo_m3` là primary; `acctempo_m4 = S_perf^0.6 × S_san_plus_v2^0.4`, sàn 0,001.
-- **Hạt facts:** một dòng cho mỗi family/mô hình, pipeline, window, split, phase; lát ALL/STRICT/OVERLAP là mô tả trên cùng cohort.
+## F. Conventions applied
+- **Energy:** NVML estimate (ESTIMATED), GPU-only scope, not full-machine energy or CO2; TIME is the primary cost basis. LO static-v2 is recorded as ESTIMATED (D-35), not relabelled NOT_MEASURED.
+- **Probability clip (M-16):** since 08/11 the code uses a float64 clip of 1e-12 and then row normalisation; the old facts (R4, static-v2, PatchTST V0-V6) keep the 1e-7 threshold and the old provenance, and are not relabelled.
+- **AccTEMPO:** `acctempo_m3` is primary; `acctempo_m4 = S_perf^0.6 × S_san_plus_v2^0.4`, floor 0.001.
+- **Facts granularity:** one row per family/model, pipeline, window, split, phase; the ALL/STRICT/OVERLAP slices describe the same cohort.
 
-## G. Chưa xác nhận được (phải nêu trong mọi báo cáo dùng các số này)
-1. **Receipt ingest:** chỉ 153/204 run của R4 (LSTM, GRU, BILSTM) có receipt tiền nhiệm; R4 đầy đủ, 51 run RNN, static-v2 và PatchTST V0-V6 chưa có receipt trong `external_fact_ingests`. Ngày 08/11 đã dựng **receipt hồi tố** cho cả ba export tại `Jobs/L3_meta/retroactive_receipts_20261108/` (`receipt_type = RETROACTIVE_RECONSTRUCTED`, không phải receipt do bước ingest sinh ra, không để trong `external_fact_ingests`).
-2. **Commit và layout:** đã suy ra được từ manifest gốc và git (đánh dấu *suy ra*, không phải do run ghi): R4 LSTM/GRU/BILSTM → runner `ce0486e` (khớp SHA-256 runner của receipt, với xuống dòng CRLF); layout R4 (băm 153 `feature_layout.json` gốc + manifest RNN): LSTM và RNN `b747da1e…` (lịch sử), GRU và BILSTM `f99c3d32…`, không family nào dùng layout hiện tại `367bf42b…`; LO static-v2 và PatchTST → revision registry theo commit runner. 51 run RNN → không có commit (chạy từ working tree chưa commit, theo xác nhận của đội code 08/11). **Vẫn chưa ghi:** commit/mã runner của 51 run RNN (chưa commit khi chạy), commit repo của bước xuất, revision registry lúc chạy (đều chỉ suy ra).
-3. **Công cụ xuất:** đã tìm thấy theo tên file đầu ra và ngày: R4 → `tools/export_cq_recurrent_grid_report.py` (`5b14052`), LO static-v2 → `tools/export_lo_static_v2_r4_20261102.py` (`834ad30`). Export không tự ghi script hay commit, nên đây là suy luận, chưa có receipt.
-4. **Ledger release (M-08):** mới có snapshot lịch sử của CQ; ledger chính thức của app chưa có cho CQ và LO.
-5. **Quần thể raw (M-07):** các số đếm lúc tạo nhãn khớp hôm nay nhưng không có hash byte của `user.json` hay artifact nhãn lúc build.
+## G. Not yet confirmed (must be stated in every report that uses these numbers)
+1. **Ingest receipt:** only 153/204 runs of R4 (LSTM, GRU, BILSTM) have a prior receipt; the full R4, the 51 RNN runs, static-v2 and PatchTST V0-V6 have no receipt in `external_fact_ingests`. On 08/11 a **retroactive receipt** was built for all three exports at `Jobs/L3_meta/retroactive_receipts_20261108/` (`receipt_type = RETROACTIVE_RECONSTRUCTED`, not a receipt produced by the ingest step, not placed in `external_fact_ingests`).
+2. **Commit and layout:** could be inferred from the original manifests and git (marked *inferred*, not recorded by the run): R4 LSTM/GRU/BILSTM → runner `ce0486e` (matches the runner SHA-256 of the receipt, with CRLF line endings); R4 layout (hash of the 153 original `feature_layout.json` + RNN manifest): LSTM and RNN `b747da1e…` (historical), GRU and BILSTM `f99c3d32…`, no family uses the current layout `367bf42b…`; LO static-v2 and PatchTST → registry revision by runner commit. 51 RNN runs → no commit (run from a working tree that had not been committed, as confirmed by the code team on 08/11). **Still not recorded:** commit/runner code of the 51 RNN runs (not committed when run), repository commit of the export step, registry revision at run time (all only inferred).
+3. **Export tool:** found by output file name and date: R4 → `tools/export_cq_recurrent_grid_report.py` (`5b14052`), LO static-v2 → `tools/export_lo_static_v2_r4_20261102.py` (`834ad30`). The export does not record the script or the commit itself, so this is an inference, with no receipt.
+4. **Release ledger (M-08):** only a historical snapshot exists for CQ; the official ledger of the app does not yet exist for CQ and LO.
+5. **Raw population (M-07):** the counts at label creation match today, but there is no byte hash of `user.json` or of the label artifact at build time.
 
-## H. Ghi chú nghiệm thu
-Hash trong file này được tính trên bản tải từ Drive ngày {NOW} và đã đối chiếu với `sha256sums.txt` của từng gói có file đó (0 sai lệch); R4 đối chiếu với kiểm kê 03/11 (14/14 khớp). `_drive_manifest.json` của hai gói phía viết đã chép không nằm trong repo nên chưa so được.
+## H. Acceptance notes
+The hashes in this file were computed on the copy downloaded from Drive on {NOW} and checked against the `sha256sums.txt` of each package that holds the file (0 mismatches); R4 was checked against the inventory of 03/11 (14/14 match). The `_drive_manifest.json` of the two packages of the author side has been copied but is not in the repo, so it could not be compared yet.
 """
 (OUT / 'FACTS_OF_RECORD.md').write_text(fix(md), encoding='utf8')
 print('written', sorted(p.name for p in OUT.iterdir()), 'files hashed', total)
